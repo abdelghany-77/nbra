@@ -1,6 +1,6 @@
 import type { VocalTrack } from '../types/audio';
 
-export const HERO_STUDIO_IMAGE = '/src/assets/images/hero_acoustic_studio_1798571990150.jpg';
+export const HERO_STUDIO_IMAGE = '/src/assets/images/hero_nabra_sanctuary_1798576534152.jpg';
 export const COVER_DAWN = '/src/assets/images/cover_nasheed_dawn_1798571989996.jpg';
 export const COVER_ACAPELLA = '/src/assets/images/cover_acapella_harmony_1798571990920.jpg';
 export const COVER_RAMADAN = '/src/assets/images/cover_ramadan_nights_1798571992056.jpg';

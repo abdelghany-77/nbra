@@ -16,6 +16,7 @@ import { getPurityLabel } from '../utils/i18n';
 
 interface TrackRowProps {
   track: VocalTrack;
+  index?: number;
   lang: AppLanguage;
   isCurrent: boolean;
   isPlaying: boolean;
@@ -34,6 +35,7 @@ interface TrackRowProps {
 
 export const TrackRow: React.FC<TrackRowProps> = ({
   track,
+  index,
   lang,
   isCurrent,
   isPlaying,
@@ -55,16 +57,30 @@ export const TrackRow: React.FC<TrackRowProps> = ({
   const displayArtist = lang === 'en' && track.artistEn ? track.artistEn : track.artist;
   const purityText = getPurityLabel(track.purity, lang);
   const isDownloading =
-    downloadJob && (downloadJob.status === 'queued' || downloadJob.status === 'downloading' || downloadJob.status === 'saving');
+    downloadJob &&
+    (downloadJob.status === 'queued' ||
+      downloadJob.status === 'downloading' ||
+      downloadJob.status === 'saving');
 
   return (
     <div
-      className={`group flex items-center gap-3.5 rounded-2xl px-3 py-2.5 transition-colors duration-150 ${
+      className={`group flex items-center gap-3.5 px-3 py-3 transition-colors duration-150 ${
         isCurrent
-          ? 'bg-emerald-500/10 dark:bg-emerald-500/12'
-          : 'hover:bg-slate-200/60 dark:hover:bg-white/[0.04]'
+          ? 'bg-[var(--nb-accent-soft)]'
+          : 'hover:bg-[var(--nb-surface-muted)]/70'
       }`}
     >
+      {/* Optional Editorial Track Index */}
+      {typeof index === 'number' && (
+        <span
+          className={`hidden sm:inline-block w-6 text-center font-mono text-[11px] tabular-nums shrink-0 ${
+            isCurrent ? 'text-[var(--nb-accent-text)] font-semibold' : 'text-[var(--nb-ink-subtle)]'
+          }`}
+        >
+          {String(index + 1).padStart(2, '0')}
+        </span>
+      )}
+
       {/* Artwork + Play Overlay Button */}
       <button
         type="button"
@@ -74,8 +90,8 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             ? `${lang === 'ar' ? 'إيقاف' : 'Pause'} ${displayTitle}`
             : `${lang === 'ar' ? 'تشغيل' : 'Play'} ${displayTitle}`
         }
-        className={`relative shrink-0 overflow-hidden rounded-xl bg-slate-200 dark:bg-[#1C202A] focus-visible:outline-2 focus-visible:outline-emerald-500 ${
-          compact ? 'h-11 w-11' : 'h-13 w-13'
+        className={`relative shrink-0 overflow-hidden rounded-lg border border-[var(--nb-border)] bg-[var(--nb-surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] ${
+          compact ? 'h-11 w-11' : 'h-12 w-12'
         }`}
       >
         {!imgFailed && track.coverUrl ? (
@@ -87,19 +103,19 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             className="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-900/50 to-slate-900 text-emerald-300">
+          <div className="flex h-full w-full items-center justify-center bg-[var(--nb-surface-muted)] text-[var(--nb-accent-text)]">
             <Volume2 className="h-5 w-5" />
           </div>
         )}
         <span
-          className={`absolute inset-0 flex items-center justify-center bg-black/45 text-white transition-opacity duration-150 ${
+          className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white transition-opacity duration-150 ${
             isCurrent ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
           }`}
         >
           {isCurrent && isPlaying ? (
-            <Pause className="h-4.5 w-4.5 fill-current" />
+            <Pause className="h-4 w-4 fill-current" />
           ) : (
-            <Play className="h-4.5 w-4.5 fill-current" />
+            <Play className="h-4 w-4 fill-current ms-0.5" />
           )}
         </span>
       </button>
@@ -109,23 +125,21 @@ export const TrackRow: React.FC<TrackRowProps> = ({
         <button
           type="button"
           onClick={() => onPlayToggle(track)}
-          className="block w-full text-start focus-visible:outline-2 focus-visible:outline-emerald-500 rounded"
+          className="block w-full text-start focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] rounded"
         >
           <p
             className={`truncate text-sm font-semibold leading-snug ${
-              isCurrent
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-slate-900 dark:text-slate-100'
+              isCurrent ? 'text-[var(--nb-accent-text)]' : 'text-[var(--nb-ink)]'
             }`}
           >
             {displayTitle}
           </p>
         </button>
 
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-          <span className="truncate max-w-[160px]">{displayArtist}</span>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--nb-ink-muted)]">
+          <span className="truncate max-w-[170px]">{displayArtist}</span>
           <span aria-hidden="true">·</span>
-          <span className="text-emerald-700 dark:text-emerald-400/90 font-medium">{purityText}</span>
+          <span className="text-[var(--nb-accent-text)] font-medium">{purityText}</span>
           {track.source === 'youtube' && (
             <>
               <span aria-hidden="true">·</span>
@@ -135,11 +149,13 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           {track.source === 'soundcloud' && (
             <>
               <span aria-hidden="true">·</span>
-              <span>{lang === 'ar' ? 'تحميل مباشر' : 'Direct Audio'}</span>
+              <span className="text-[var(--nb-brass)] font-medium">
+                {lang === 'ar' ? 'تحميل مباشر' : 'Direct Audio'}
+              </span>
             </>
           )}
-          <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums">{formatDuration(track.durationSec)}</span>
+          <span className="sm:hidden" aria-hidden="true">·</span>
+          <span className="sm:hidden font-mono tabular-nums">{formatDuration(track.durationSec)}</span>
           {downloadedSizeBytes ? (
             <>
               <span aria-hidden="true">·</span>
@@ -147,26 +163,31 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             </>
           ) : (
             <>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{track.bitrateKbps} kbps</span>
+              <span className="hidden md:inline" aria-hidden="true">·</span>
+              <span className="hidden md:inline font-mono tabular-nums">{track.bitrateKbps} kbps</span>
             </>
           )}
         </div>
 
         {isDownloading && downloadJob && (
           <div className="mt-2 flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--nb-surface-muted)]">
               <div
-                className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-150"
+                className="h-full bg-[var(--nb-accent)] transition-all duration-150"
                 style={{ width: `${Math.max(8, downloadJob.progress)}%` }}
               />
             </div>
-            <span className="font-mono text-[11px] tabular-nums text-emerald-700 dark:text-emerald-400">
+            <span className="font-mono text-[11px] tabular-nums text-[var(--nb-accent-text)]">
               {downloadJob.progress}%
             </span>
           </div>
         )}
       </div>
+
+      {/* Dedicated Tabular Duration Column (Desktop/Tablet) */}
+      <span className="hidden sm:inline-block font-mono text-xs tabular-nums text-[var(--nb-ink-muted)] shrink-0 pe-1">
+        {formatDuration(track.durationSec)}
+      </span>
 
       {/* Action Controls (44px accessible hit targets) */}
       <div className="flex items-center gap-0.5 shrink-0">
@@ -178,13 +199,13 @@ export const TrackRow: React.FC<TrackRowProps> = ({
               ? `${lang === 'ar' ? 'إزالة من المفضلة' : 'Remove favorite'} ${displayTitle}`
               : `${lang === 'ar' ? 'إضافة للمفضلة' : 'Favorite'} ${displayTitle}`
           }
-          className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-emerald-500 ${
+          className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] ${
             isFavorite
-              ? 'text-emerald-600 dark:text-emerald-400'
-              : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200'
+              ? 'text-[var(--nb-accent-text)]'
+              : 'text-[var(--nb-ink-subtle)] hover:text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)]'
           }`}
         >
-          <Heart className={`h-4.5 w-4.5 ${isFavorite ? 'fill-current' : ''}`} />
+          <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
         </button>
 
         {onAddToPlaylist && (
@@ -192,9 +213,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             type="button"
             onClick={() => onAddToPlaylist(track)}
             aria-label={`${lang === 'ar' ? 'إضافة لقائمة تشغيل' : 'Add to playlist'} ${displayTitle}`}
-            className="hidden sm:flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 transition-colors focus-visible:outline-2 focus-visible:outline-emerald-500"
+            className="hidden sm:flex h-11 w-11 items-center justify-center rounded-xl text-[var(--nb-ink-subtle)] hover:text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)]"
           >
-            <ListPlus className="h-4.5 w-4.5" />
+            <ListPlus className="h-4 w-4" />
           </button>
         )}
 
@@ -204,9 +225,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             onClick={() => onExportDisk(track.id)}
             aria-label={`${lang === 'ar' ? 'حفظ كملف على الجهاز' : 'Export audio file'} ${displayTitle}`}
             title={lang === 'ar' ? 'حفظ كملف على الجهاز' : 'Export audio file'}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors focus-visible:outline-2 focus-visible:outline-emerald-500"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--nb-accent-text)] hover:bg-[var(--nb-accent-soft)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)]"
           >
-            <HardDriveDownload className="h-4.5 w-4.5" />
+            <HardDriveDownload className="h-4 w-4" />
           </button>
         )}
 
@@ -215,9 +236,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             type="button"
             onClick={() => onDeleteDownload(track.id)}
             aria-label={`${lang === 'ar' ? 'حذف النسخة المحلية' : 'Delete local download'} ${displayTitle}`}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:text-red-500 dark:text-slate-500 dark:hover:text-red-400 transition-colors focus-visible:outline-2 focus-visible:outline-emerald-500"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--nb-ink-subtle)] hover:text-red-500 hover:bg-red-500/10 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)]"
           >
-            <Trash2 className="h-4.5 w-4.5" />
+            <Trash2 className="h-4 w-4" />
           </button>
         ) : (
           <button
@@ -229,16 +250,16 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                 ? `${lang === 'ar' ? 'محمل محلياً — إعادة التحميل' : 'Saved locally — download again'} ${displayTitle}`
                 : `${lang === 'ar' ? 'تحميل محلي' : 'Download locally'} ${displayTitle}`
             }
-            className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-emerald-500 ${
+            className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] ${
               isDownloaded
-                ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
-                : 'text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-white/10'
+                ? 'text-[var(--nb-accent-text)] hover:bg-[var(--nb-accent-soft)]'
+                : 'text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)]'
             }`}
           >
             {isDownloaded ? (
-              <CheckCircle2 className="h-4.5 w-4.5" />
+              <CheckCircle2 className="h-4 w-4" />
             ) : (
-              <Download className="h-4.5 w-4.5" />
+              <Download className="h-4 w-4" />
             )}
           </button>
         )}

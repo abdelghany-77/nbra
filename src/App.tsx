@@ -147,9 +147,10 @@ export default function App() {
 
   const t = COPY[lang];
 
-  // Sync HTML theme class & RTL/LTR direction
+  // Sync HTML theme class atomically & RTL/LTR direction
   useEffect(() => {
     const root = document.documentElement;
+    root.classList.add('theme-switching');
     if (theme === 'dark') {
       root.classList.add('dark');
     } else {
@@ -160,6 +161,15 @@ export default function App() {
     } catch {
       // ignore
     }
+    const raf1 = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        root.classList.remove('theme-switching');
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      root.classList.remove('theme-switching');
+    };
   }, [theme]);
 
   useEffect(() => {
@@ -1098,7 +1108,7 @@ export default function App() {
       : currentTrack?.title ?? '';
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#111318] dark:bg-[#0C0E12] dark:text-[#F3F4F6] transition-colors duration-200">
+    <div className="min-h-screen bg-[var(--nb-canvas)] text-[var(--nb-ink)]">
       {/* Hidden native file input for importing local audio */}
       <input
         ref={fileInputRef}
@@ -1108,15 +1118,15 @@ export default function App() {
         className="hidden"
       />
 
-      {/* Desktop Top Navigation Bar — Strict 3-Zone Contract */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-white/[0.07] bg-[#F8F9FA]/92 dark:bg-[#0C0E12]/92 backdrop-blur-md">
-        <div className="mx-auto flex h-13 md:h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6">
-          {/* Zone 1: Single-line Brand Logo & Wordmark */}
+      {/* Top Navigation Bar — Strict 3-Zone Contract */}
+      <header className="sticky top-0 z-30 border-b border-[var(--nb-border)] bg-[var(--nb-canvas)]/92 backdrop-blur-md">
+        <div className="mx-auto flex h-13 md:h-16 max-w-[1380px] items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+          {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('discover')}
             aria-label={t.brand}
-            className="inline-flex items-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-emerald-500 rounded-xl"
+            className="inline-flex items-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] rounded-xl"
           >
             <BrandLogo lang={lang} />
           </button>
@@ -1124,7 +1134,7 @@ export default function App() {
           {/* Zone 2: 4 Clean Single-Line Nav Links (Desktop) */}
           <nav
             aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'}
-            className="hidden md:flex items-center gap-7"
+            className="hidden md:flex items-center gap-8"
           >
             {navItems.map((item) => {
               const active = activeTab === item.id;
@@ -1135,18 +1145,18 @@ export default function App() {
                   onClick={() => setActiveTab(item.id)}
                   className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                     active
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                      ? 'text-[var(--nb-ink)] font-semibold'
+                      : 'text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)]'
                   }`}
                 >
                   {item.label}
                   {item.id === 'downloads' && downloads.length > 0 && (
-                    <span className="ms-1.5 font-mono text-xs tabular-nums opacity-75">
+                    <span className="ms-1.5 font-mono text-xs tabular-nums text-[var(--nb-accent-text)]">
                       ({downloads.length})
                     </span>
                   )}
                   {active && (
-                    <span className="absolute inset-x-0 -bottom-[17px] h-0.5 bg-emerald-600 dark:bg-emerald-400" />
+                    <span className="absolute inset-x-0 -bottom-[17px] h-0.5 bg-[var(--nb-accent)]" />
                   )}
                 </button>
               );
@@ -1158,7 +1168,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="hidden md:inline-flex h-10 px-4 items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+              className="hidden md:inline-flex h-10 px-4 items-center gap-2 rounded-xl bg-[var(--nb-accent)] hover:bg-[var(--nb-accent-hover)] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               <Upload className="h-3.5 w-3.5" />
               <span>{t.importLocal}</span>
@@ -1169,7 +1179,7 @@ export default function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label={t.settingsTitle}
-              className="flex md:hidden h-11 w-11 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/10"
+              className="flex md:hidden h-11 w-11 items-center justify-center rounded-xl text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)] transition-colors"
             >
               <Settings className="h-5 w-5" />
             </button>
@@ -1177,9 +1187,9 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Workspace: 1440px Dual-Column Studio Layout on Desktop, Clean Flow on Mobile */}
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-6 pb-28 md:pb-12">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_370px] gap-8 items-start">
+      {/* Main Content Workspace: 1440px Dual-Column Acoustic Studio Layout */}
+      <main className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 pt-6 lg:pt-8 pb-28 md:pb-14">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-8 lg:gap-10 items-start">
           {/* Primary Active View Column */}
           <div className="min-w-0">
             {activeTab === 'discover' && (
@@ -1351,12 +1361,12 @@ export default function App() {
               onSetSleepTimer={setSleepMinutesLeft}
             />
 
-            {/* Quiet Settings / Theme / APK trigger below desktop studio card */}
-            <div className="flex items-center justify-between px-2 text-xs text-slate-500 dark:text-slate-400">
+            {/* Quiet Settings / Theme / APK trigger below desktop studio console */}
+            <div className="flex items-center justify-between px-1.5 text-xs text-[var(--nb-ink-muted)]">
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                className="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white transition-colors"
+                className="inline-flex items-center gap-1.5 hover:text-[var(--nb-ink)] transition-colors whitespace-nowrap"
               >
                 <Settings className="h-3.5 w-3.5" />
                 <span>
@@ -1366,7 +1376,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-                className="hover:text-slate-900 dark:hover:text-white transition-colors"
+                className="hover:text-[var(--nb-ink)] transition-colors whitespace-nowrap"
               >
                 {theme === 'dark'
                   ? lang === 'ar'
@@ -1383,8 +1393,8 @@ export default function App() {
 
       {/* Mobile Docked Compact Now-Playing Bar (visible once user plays or saves a track) */}
       {currentTrack && (isPlaying || hasStartedPlayback) && (
-        <div className="lg:hidden fixed bottom-16 inset-x-3 z-30">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-white/12 bg-white/95 dark:bg-[#161A22]/95 backdrop-blur-md px-3 py-2 shadow-lg">
+        <div className="lg:hidden fixed bottom-[66px] inset-x-3 z-30">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--nb-border-strong)] bg-[var(--nb-surface)]/95 backdrop-blur-md px-3 py-2 shadow-lg">
             <button
               type="button"
               onClick={() => setMobilePlayerOpen(true)}
@@ -1394,16 +1404,16 @@ export default function App() {
                 src={currentTrack.coverUrl}
                 alt={currentDisplayTitle}
                 referrerPolicy="no-referrer"
-                className="h-9 w-9 rounded-lg object-cover shrink-0"
+                className="h-9 w-9 rounded-lg object-cover shrink-0 border border-[var(--nb-border)]"
               />
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                <p className="truncate text-xs font-semibold text-[var(--nb-ink)]">
                   {currentDisplayTitle}
                 </p>
-                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="truncate text-[11px] text-[var(--nb-ink-muted)]">
                   {currentTrack.artist}
                   {isOfflinePlayback && (
-                    <span className="ms-1.5 text-emerald-600 dark:text-emerald-400">
+                    <span className="ms-1.5 text-[var(--nb-brass)] font-medium">
                       · {lang === 'ar' ? 'أوفلاين من الجهاز' : 'Offline'}
                     </span>
                   )}
@@ -1415,7 +1425,7 @@ export default function App() {
                 type="button"
                 onClick={() => setMobilePlayerOpen(true)}
                 aria-label={t.equalizer}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)]"
               >
                 <Sliders className="h-4 w-4" />
               </button>
@@ -1423,12 +1433,12 @@ export default function App() {
                 type="button"
                 onClick={() => handlePlayToggle(currentTrack)}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--nb-accent)] text-white"
               >
                 {isPlaying ? (
                   <Pause className="h-4 w-4 fill-current" />
                 ) : (
-                  <Play className="h-4 w-4 fill-current" />
+                  <Play className="h-4 w-4 fill-current ms-0.5" />
                 )}
               </button>
               {!isPlaying && (
@@ -1436,7 +1446,7 @@ export default function App() {
                   type="button"
                   onClick={() => setHasStartedPlayback(false)}
                   aria-label={t.cancel}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1449,7 +1459,7 @@ export default function App() {
       {/* Mobile Fixed Bottom Navigation Bar (44px+ touch targets, <= 15% sticky cap) */}
       <nav
         aria-label={lang === 'ar' ? 'شريط التنقل السفلي' : 'Bottom navigation'}
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 pb-safe border-t border-slate-200 dark:border-white/[0.08] bg-white/94 dark:bg-[#0C0E12]/94 backdrop-blur-md"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-15 pb-safe border-t border-[var(--nb-border)] bg-[var(--nb-canvas)]/95 backdrop-blur-md"
       >
         <div className="grid h-full grid-cols-4 items-center">
           {navItems.map((item) => {
@@ -1459,12 +1469,15 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex h-full flex-col items-center justify-center gap-1 transition-colors ${
+                className={`relative flex h-full flex-col items-center justify-center gap-1 transition-colors ${
                   active
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'text-[var(--nb-accent-text)] font-semibold'
+                    : 'text-[var(--nb-ink-muted)]'
                 }`}
               >
+                {active && (
+                  <span className="absolute top-0 inset-x-5 h-0.5 bg-[var(--nb-accent)] rounded-b-full" />
+                )}
                 {item.icon}
                 <span className="text-[10px] font-medium whitespace-nowrap">{item.label}</span>
               </button>
@@ -1476,7 +1489,7 @@ export default function App() {
       {/* Mobile Full-Screen Studio Player Sheet */}
       {mobilePlayerOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 bg-white dark:bg-[#0C0E12]"
+          className="lg:hidden fixed inset-0 z-50 bg-[var(--nb-canvas)]"
           role="dialog"
           aria-modal="true"
           aria-label={t.nowPlaying}
@@ -1538,7 +1551,7 @@ export default function App() {
         </div>
       )}
 
-      {/* SnapTube-inspired Local Download Quality Modal */}
+      {/* Local Download Quality Sheet */}
       <DownloadSheet
         track={downloadModalTrack}
         lang={lang}
@@ -1549,34 +1562,35 @@ export default function App() {
       {/* Add-to-Playlist Picker Modal */}
       {playlistPickerTrack && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#14171E] border border-slate-200 dark:border-white/10 p-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/[0.08]">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <div className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-[var(--nb-surface)] border border-[var(--nb-border-strong)] p-5 shadow-2xl">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--nb-border-strong)] sm:hidden" />
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--nb-border)]">
+              <h3 className="font-display text-base font-bold text-[var(--nb-ink)]">
                 {lang === 'ar' ? 'إضافة إلى قائمة تشغيل' : 'Add to Playlist'}
               </h3>
               <button
                 type="button"
                 onClick={() => setPlaylistPickerTrack(null)}
                 aria-label={t.cancel}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)] transition-colors"
               >
                 <X className="h-4.5 w-4.5" />
               </button>
             </div>
-            <div className="mt-3 space-y-1.5">
+            <div className="mt-3 divide-y divide-[var(--nb-border)]">
               {playlists.map((pl) => (
                 <button
                   key={pl.id}
                   type="button"
                   onClick={() => handleAddTrackToPlaylist(pl.id, playlistPickerTrack)}
-                  className="flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
+                  className="flex w-full items-center justify-between px-2 py-3 text-sm font-medium text-[var(--nb-ink)] hover:text-[var(--nb-accent-text)] transition-colors"
                 >
                   <span className="truncate">{pl.name}</span>
-                  <span className="font-mono text-xs tabular-nums text-slate-500">
+                  <span className="font-mono text-xs tabular-nums text-[var(--nb-ink-muted)]">
                     {pl.trackIds.length}
                   </span>
                 </button>
@@ -1601,7 +1615,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 start-4 end-4 sm:end-auto sm:max-w-md z-50 rounded-2xl bg-slate-900 dark:bg-emerald-950 border border-white/10 px-4 py-3 text-xs font-medium text-white shadow-xl"
+          className="fixed bottom-20 md:bottom-6 start-4 end-4 sm:end-auto sm:max-w-md z-50 rounded-xl bg-[var(--nb-ink)] text-[var(--nb-canvas)] border border-[var(--nb-border-strong)] px-4 py-3 text-xs font-medium shadow-xl"
         >
           {toastMessage}
         </div>
