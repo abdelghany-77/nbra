@@ -1032,19 +1032,16 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[var(--nb-ink)]">
-                {storageInfo?.isNative
-                  ? lang === 'ar'
-                    ? 'تخزين جهاز Android عبر Capacitor Filesystem'
-                    : 'Android Device Storage via Capacitor Filesystem'
-                  : lang === 'ar'
-                  ? 'خزنة التخزين المحلي (IndexedDB + Capacitor Ready)'
-                  : 'Local Offline Vault (IndexedDB + Capacitor Ready)'}
+                {lang === 'ar'
+                  ? 'التحميلات المحفوظة على جهازك'
+                  : 'Saved Offline on Your Device'}
               </p>
-              <p
-                className="mt-0.5 truncate font-mono text-xs text-[var(--nb-ink-muted)]"
-                dir="ltr"
-              >
-                {storageInfo?.directoryPath ?? 'Documents/Nabra/'}
+              <p className="mt-0.5 truncate text-xs text-[var(--nb-ink-muted)]">
+                {storageInfo?.isNative
+                  ? storageInfo.directoryPath
+                  : lang === 'ar'
+                  ? 'جميع مقاطعك المحملة متاحة للاستماع الفوري بدون إنترنت'
+                  : 'All saved tracks are ready for instant offline playback'}
               </p>
             </div>
           </div>
@@ -1083,8 +1080,8 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--nb-accent-text)]" />
               <span>
                 {lang === 'ar'
-                  ? 'تصنيف تلقائي للمجلدات: PureVocal / Acapella / Poetry'
-                  : 'Auto-organized folders: PureVocal / Acapella / Poetry'}
+                  ? 'مرتّبة تلقائياً حسب نوع الصوت (صافي · أكابيلا · إلقاء)'
+                  : 'Auto-organized by vocal style (Pure · Acapella · Poetry)'}
               </span>
             </span>
 
@@ -1215,7 +1212,7 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
                 onExportDisk={onExportDisk}
                 onDeleteDownload={onDeleteDownload}
               />
-              {rec.nativeRelativePath && (
+              {storageInfo?.isNative && rec.nativeRelativePath && (
                 <p
                   className="px-4 pb-2.5 text-[11px] font-mono text-[var(--nb-ink-subtle)] truncate"
                   dir="ltr"
@@ -1339,7 +1336,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           className="h-11 px-4 inline-flex items-center gap-2 rounded-xl border border-[var(--nb-border-strong)] bg-[var(--nb-surface)] text-sm font-medium text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)] transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Settings className="h-4 w-4 text-[var(--nb-accent-text)]" />
-          <span>{lang === 'ar' ? 'الإعدادات و APK' : 'Settings & APK'}</span>
+          <span>{t.settingsTitle}</span>
         </button>
       </div>
 

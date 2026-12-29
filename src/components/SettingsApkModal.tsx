@@ -1,30 +1,35 @@
 import React from 'react';
-import { Globe, Moon, Smartphone, Sun, X } from 'lucide-react';
+import { AudioWaveform, Globe, Keyboard, Moon, Sliders, Sun, X } from 'lucide-react';
 import type { AppLanguage } from '../types/audio';
-import { isCapacitorNative } from '../services/localStorageDb';
 import { COPY } from '../utils/i18n';
-import { APP_ICON_SRC } from './BrandLogo';
 
 interface SettingsApkModalProps {
   open: boolean;
   lang: AppLanguage;
   theme: 'dark' | 'light';
+  eqEnabled: boolean;
+  compressorEnabled: boolean;
   onClose: () => void;
   onChangeTheme: (theme: 'dark' | 'light') => void;
   onChangeLang: (lang: AppLanguage) => void;
+  onToggleEqEnabled: (enabled: boolean) => void;
+  onToggleCompressorEnabled: (enabled: boolean) => void;
 }
 
 export const SettingsApkModal: React.FC<SettingsApkModalProps> = ({
   open,
   lang,
   theme,
+  eqEnabled,
+  compressorEnabled,
   onClose,
   onChangeTheme,
   onChangeLang,
+  onToggleEqEnabled,
+  onToggleCompressorEnabled,
 }) => {
   if (!open) return null;
   const t = COPY[lang];
-  const native = isCapacitorNative();
 
   return (
     <div
@@ -32,8 +37,11 @@ export const SettingsApkModal: React.FC<SettingsApkModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl bg-[var(--nb-surface)] border border-[var(--nb-border-strong)] p-6 shadow-2xl">
+      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[var(--nb-surface)] border border-[var(--nb-border-strong)] p-6 shadow-2xl">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--nb-border-strong)] sm:hidden" />
 
         <div className="flex items-center justify-between gap-4 pb-4 border-b border-[var(--nb-border)]">
@@ -113,53 +121,117 @@ export const SettingsApkModal: React.FC<SettingsApkModalProps> = ({
             </div>
           </div>
 
-          {/* Capacitor Android APK Packaging & App Icon Preview Panel */}
-          <div className="rounded-xl border border-[var(--nb-border)] bg-[var(--nb-canvas)] p-4">
-            <div className="flex items-center gap-3.5">
-              <img
-                src={APP_ICON_SRC}
-                alt={t.brand}
-                referrerPolicy="no-referrer"
-                className="h-14 w-14 rounded-2xl object-cover border border-[var(--nb-border-strong)] shrink-0"
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--nb-ink)]">
-                  <Smartphone className="h-4 w-4 text-[var(--nb-accent-text)] shrink-0" />
-                  <span className="truncate">{t.capacitorTitle}</span>
+          {/* Pro Audio Engine Settings */}
+          <div className="pt-4 border-t border-[var(--nb-border)] space-y-3">
+            <p className="text-xs font-semibold text-[var(--nb-ink-muted)] uppercase tracking-wider">
+              {lang === 'ar' ? 'معالجة الصوت الاحترافية' : 'Studio Audio Processing'}
+            </p>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={eqEnabled}
+              onClick={() => onToggleEqEnabled(!eqEnabled)}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--nb-border)] bg-[var(--nb-canvas)]/60 px-3.5 py-3 text-start hover:border-[var(--nb-border-strong)] transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--nb-accent-soft)] text-[var(--nb-accent-text)]">
+                  <Sliders className="h-4 w-4" />
                 </div>
-                <p
-                  className="mt-0.5 font-mono text-[11px] text-[var(--nb-ink-muted)] truncate"
-                  dir="ltr"
-                >
-                  Nabra · com.nabra.vocalplayer
-                </p>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-[var(--nb-ink)]">
+                    {lang === 'ar' ? 'المعادل الصوتي خماسي النطاق' : '5-Band Vocal Equalizer'}
+                  </p>
+                  <p className="text-xs text-[var(--nb-ink-muted)] truncate">
+                    {lang === 'ar'
+                      ? 'تفعيل أو تجاوز منحنى المعادل الصوتي'
+                      : 'Enable or bypass live EQ curve shaping'}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  eqEnabled ? 'bg-[var(--nb-accent)]' : 'bg-[var(--nb-surface-muted)] border border-[var(--nb-border-strong)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                    eqEnabled
+                      ? lang === 'ar'
+                        ? '-translate-x-6'
+                        : 'translate-x-6'
+                      : lang === 'ar'
+                      ? '-translate-x-1'
+                      : 'translate-x-1'
+                  }`}
+                />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={compressorEnabled}
+              onClick={() => onToggleCompressorEnabled(!compressorEnabled)}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--nb-border)] bg-[var(--nb-canvas)]/60 px-3.5 py-3 text-start hover:border-[var(--nb-border-strong)] transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--nb-brass-soft)] text-[var(--nb-brass)]">
+                  <AudioWaveform className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-[var(--nb-ink)]">
+                    {lang === 'ar' ? 'موازن ديناميكي للصوت البشري' : 'Vocal Leveler (Dynamics)'}
+                  </p>
+                  <p className="text-xs text-[var(--nb-ink-muted)] truncate">
+                    {lang === 'ar'
+                      ? 'يوحّد ارتفاع الصوت ويبرز الهمس والوضوح'
+                      : 'Evens out peaks and lifts soft vocal phrases'}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  compressorEnabled
+                    ? 'bg-[var(--nb-accent)]'
+                    : 'bg-[var(--nb-surface-muted)] border border-[var(--nb-border-strong)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                    compressorEnabled
+                      ? lang === 'ar'
+                        ? '-translate-x-6'
+                        : 'translate-x-6'
+                      : lang === 'ar'
+                      ? '-translate-x-1'
+                      : 'translate-x-1'
+                  }`}
+                />
+              </span>
+            </button>
+          </div>
+
+          {/* Subtle Keyboard Shortcuts Reference (Desktop) */}
+          <div className="hidden sm:block pt-4 border-t border-[var(--nb-border)]">
+            <div className="flex items-center gap-2 text-xs font-medium text-[var(--nb-ink-muted)] mb-2.5">
+              <Keyboard className="h-3.5 w-3.5 text-[var(--nb-accent-text)]" />
+              <span>{lang === 'ar' ? 'اختصارات لوحة المفاتيح' : 'Keyboard Shortcuts'}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-[11px] text-[var(--nb-ink-muted)]">
+              <div className="flex items-center justify-between rounded-lg bg-[var(--nb-canvas)]/70 border border-[var(--nb-border)] px-2.5 py-1.5">
+                <span>{lang === 'ar' ? 'تشغيل' : 'Play'}</span>
+                <kbd className="font-mono text-[10px] font-semibold text-[var(--nb-ink)]">Space</kbd>
+              </div>
+              <div className="flex items-center justify-between rounded-lg bg-[var(--nb-canvas)]/70 border border-[var(--nb-border)] px-2.5 py-1.5">
+                <span>{lang === 'ar' ? 'تقديم' : 'Seek'}</span>
+                <kbd className="font-mono text-[10px] font-semibold text-[var(--nb-ink)]">← / →</kbd>
+              </div>
+              <div className="flex items-center justify-between rounded-lg bg-[var(--nb-canvas)]/70 border border-[var(--nb-border)] px-2.5 py-1.5">
+                <span>{lang === 'ar' ? 'كتم' : 'Mute'}</span>
+                <kbd className="font-mono text-[10px] font-semibold text-[var(--nb-ink)]">M</kbd>
               </div>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-[var(--nb-ink-muted)]">
-              {t.capacitorDesc}
-            </p>
-            <div
-              className="mt-3 rounded-lg bg-[#0C0C0B] border border-white/10 p-3 font-mono text-[11px] leading-relaxed text-[#34D3A5] text-left"
-              dir="ltr"
-            >
-              <div>npm run build</div>
-              <div>npx cap add android</div>
-              <div>npx cap sync android</div>
-              <div>npx cap open android</div>
-            </div>
-            <p className="mt-2.5 text-xs text-[var(--nb-ink-muted)]">
-              {lang === 'ar'
-                ? `وضع التشغيل الحالي: ${
-                    native
-                      ? 'تطبيق Android APK أصلي (Capacitor Filesystem)'
-                      : 'متصفح الويب (IndexedDB + تنزيل مباشر للجهاز)'
-                  }`
-                : `Current runtime: ${
-                    native
-                      ? 'Native Android APK (Capacitor Filesystem)'
-                      : 'Web Preview (IndexedDB + direct disk save)'
-                  }`}
-            </p>
           </div>
         </div>
       </div>

@@ -7,6 +7,7 @@ import {
   Play,
   Search,
   Settings,
+  SkipForward,
   Sliders,
   Upload,
   X,
@@ -124,26 +125,38 @@ export default function App() {
   const engineRef = useRef<VocalAudioEngine | null>(null);
   const ytBridgeRef = useRef<YouTubeAudioBridge | null>(null);
   const activeEngineRef = useRef<'html5' | 'youtube'>('html5');
+  const playbackReqIdRef = useRef(0);
   const handleTrackEndedRef = useRef<() => void>(() => {});
+  const handleYtFallbackRef = useRef<(code: number) => void>(() => {});
+  const loopRef = useRef<{ a: number | null; b: number | null }>({ a: null, b: null });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [queue, setQueue] = useState<VocalTrack[]>(VERIFIED_VOCAL_CATALOG);
   const [currentTrack, setCurrentTrack] = useState<VocalTrack | null>(VERIFIED_VOCAL_CATALOG[0]);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
   const [hasStartedPlayback, setHasStartedPlayback] = useState(false);
   const [isOfflinePlayback, setIsOfflinePlayback] = useState(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(VERIFIED_VOCAL_CATALOG[0].durationSec);
+  const [bufferedRatio, setBufferedRatio] = useState(0);
   const [volume, setVolume] = useState(0.85);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
   const [shuffle, setShuffle] = useState(false);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
+  const [loopA, setLoopA] = useState<number | null>(null);
+  const [loopB, setLoopB] = useState<number | null>(null);
   const [eqPreset, setEqPreset] = useState<EqualizerPresetId>('vocal-clarity');
   const [eqBands, setEqBands] = useState<EqualizerBand[]>(() => createInitialBands('vocal-clarity'));
-  const [visualizerBars, setVisualizerBars] = useState<number[]>(() =>
-    new Array<number>(18).fill(0.18)
-  );
+  const [eqEnabled, setEqEnabled] = useState(true);
+  const [compressorEnabled, setCompressorEnabled] = useState(true);
+  const [preampDb, setPreampDb] = useState(0);
+
+  useEffect(() => {
+    loopRef.current = { a: loopA, b: loopB };
+  }, [loopA, loopB]);
 
   const t = COPY[lang];
 
@@ -223,8 +236,20 @@ export default function App() {
 
     const el = engine.getElement();
     const onTime = () => {
+      if (activeEngineRef.current !== 'html5') return;
+      const cur = el.currentTime || 0;
+      const { a, b } = loopRef.current;
+      if (a !== null && b !== null && b > a + 0.5 && cur >= b) {
+        engine.seek(a);
+        setCurrentTime(a);
+        return;
+      }
+      setCurrentTime(cur);
+      setBufferedRatio(engine.getBufferedRatio());
+    };
+    const onProgress = () => {
       if (activeEngineRef.current === 'html5') {
-        setCurrentTime(el.currentTime || 0);
+        setBufferedRatio(engine.getBufferedRatio());
       }
     };
     const onMeta = () => {
@@ -232,39 +257,83 @@ export default function App() {
         setDuration(el.duration);
       }
     };
+    const onWaiting = () => {
+      if (activeEngineRef.current === 'html5') setIsBuffering(true);
+    };
+    const onCanPlay = () => {
+      if (activeEngineRef.current === 'html5') setIsBuffering(false);
+    };
     const onPlay = () => {
-      if (activeEngineRef.current === 'html5') setIsPlaying(true);
+      if (activeEngineRef.current === 'html5') {
+        setIsPlaying(true);
+        setIsBuffering(false);
+        setPlaybackError(null);
+      }
     };
     const onPause = () => {
-      if (activeEngineRef.current === 'html5') setIsPlaying(false);
+      if (activeEngineRef.current === 'html5') {
+        setIsPlaying(false);
+        setIsBuffering(false);
+      }
+    };
+    const onError = () => {
+      if (activeEngineRef.current === 'html5' && el.src) {
+        setIsPlaying(false);
+        setIsBuffering(false);
+      }
     };
 
     el.addEventListener('timeupdate', onTime);
+    el.addEventListener('progress', onProgress);
     el.addEventListener('loadedmetadata', onMeta);
+    el.addEventListener('waiting', onWaiting);
+    el.addEventListener('canplay', onCanPlay);
+    el.addEventListener('playing', onPlay);
     el.addEventListener('play', onPlay);
     el.addEventListener('pause', onPause);
+    el.addEventListener('error', onError);
 
     const ytBridge = new YouTubeAudioBridge({
       onPlay: () => {
-        if (activeEngineRef.current === 'youtube') setIsPlaying(true);
+        if (activeEngineRef.current === 'youtube') {
+          setIsPlaying(true);
+          setIsBuffering(false);
+          setPlaybackError(null);
+        }
       },
       onPause: () => {
-        if (activeEngineRef.current === 'youtube') setIsPlaying(false);
+        if (activeEngineRef.current === 'youtube') {
+          setIsPlaying(false);
+          setIsBuffering(false);
+        }
+      },
+      onBuffering: () => {
+        if (activeEngineRef.current === 'youtube') {
+          setIsBuffering(true);
+        }
       },
       onEnded: () => {
         if (activeEngineRef.current === 'youtube') {
           handleTrackEndedRef.current();
         }
       },
-      onTimeUpdate: (cur, dur) => {
-        if (activeEngineRef.current === 'youtube') {
-          setCurrentTime(cur);
-          if (dur > 0) setDuration(dur);
+      onTimeUpdate: (cur, dur, buf) => {
+        if (activeEngineRef.current !== 'youtube') return;
+        const { a, b } = loopRef.current;
+        if (a !== null && b !== null && b > a + 0.5 && cur >= b) {
+          ytBridge.seek(a);
+          setCurrentTime(a);
+          return;
         }
+        setCurrentTime(cur);
+        if (dur > 0) setDuration(dur);
+        setBufferedRatio(buf);
       },
-      onError: () => {
+      onError: (code) => {
         if (activeEngineRef.current === 'youtube') {
           setIsPlaying(false);
+          setIsBuffering(false);
+          handleYtFallbackRef.current(code);
         }
       },
     });
@@ -272,44 +341,40 @@ export default function App() {
 
     return () => {
       el.removeEventListener('timeupdate', onTime);
+      el.removeEventListener('progress', onProgress);
       el.removeEventListener('loadedmetadata', onMeta);
+      el.removeEventListener('waiting', onWaiting);
+      el.removeEventListener('canplay', onCanPlay);
+      el.removeEventListener('playing', onPlay);
       el.removeEventListener('play', onPlay);
       el.removeEventListener('pause', onPause);
+      el.removeEventListener('error', onError);
       engine.dispose();
       ytBridge.dispose();
       ytBridgeRef.current = null;
     };
   }, []);
 
-  // Visualizer animation frame (only runs while actively playing)
-  useEffect(() => {
-    if (!isPlaying) return;
-    let rafId = 0;
-    let tick = 0;
-    const step = () => {
-      tick += 1;
-      if (tick % 4 === 0) {
-        if (activeEngineRef.current === 'youtube') {
-          const tNow = performance.now() / 220;
-          const organic = Array.from({ length: 18 }, (_, i) => {
-            const centerBoost = 1 - Math.abs(i - 8.5) / 10;
-            const wave =
-              0.42 +
-              0.32 * Math.sin(tNow + i * 0.55) +
-              0.18 * Math.cos(tNow * 1.7 - i * 0.35);
-            return Math.max(0.14, Math.min(0.95, wave * (0.65 + centerBoost * 0.45)));
-          });
-          setVisualizerBars(organic);
-        } else if (engineRef.current) {
-          const bars = engineRef.current.getFrequencyBars(18);
-          setVisualizerBars(bars);
-        }
-      }
-      rafId = requestAnimationFrame(step);
-    };
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
-  }, [isPlaying]);
+  // Zero-re-render 60fps spectrum sampler consumed directly by StudioPlayerPanel's Canvas
+  const getAudioBars = useCallback((barCount: number): number[] => {
+    if (activeEngineRef.current === 'youtube') {
+      const tNow = performance.now() / 190;
+      return Array.from({ length: barCount }, (_, i) => {
+        const mid = (barCount - 1) / 2;
+        const centerBoost = 1 - Math.abs(i - mid) / (mid + 2);
+        const wave =
+          0.38 +
+          0.3 * Math.sin(tNow + i * 0.44) +
+          0.18 * Math.cos(tNow * 1.65 - i * 0.28) +
+          0.1 * Math.sin(tNow * 2.4 + i * 0.9);
+        return Math.max(0.1, Math.min(0.95, wave * (0.62 + centerBoost * 0.48)));
+      });
+    }
+    if (engineRef.current) {
+      return engineRef.current.getFrequencyBars(barCount);
+    }
+    return new Array<number>(barCount).fill(0.08);
+  }, []);
 
   // Sleep Timer countdown
   useEffect(() => {
@@ -329,9 +394,11 @@ export default function App() {
     return () => clearInterval(timer);
   }, [sleepMinutesLeft, lang, showToast]);
 
-  // Resolve and play a track (Offline IndexedDB/Capacitor -> SoundCloud Direct Audio -> YouTube Bridge -> Archive -> Pure Vocal Synth)
+  // Resolve and play a track (Offline Local -> SoundCloud Direct -> YouTube Bridge -> Archive -> Built-in Studio Catalog)
   const loadAndPlayTrack = useCallback(
     async (track: VocalTrack, customQueue?: VocalTrack[], directOfflineBlob?: Blob) => {
+      const reqId = ++playbackReqIdRef.current;
+
       if (customQueue && customQueue.length > 0) {
         setQueue(customQueue);
       }
@@ -339,11 +406,24 @@ export default function App() {
       setHasStartedPlayback(true);
       setCurrentTime(0);
       setDuration(track.durationSec);
+      setBufferedRatio(0);
+      setLoopA(null);
+      setLoopB(null);
+      setPlaybackError(null);
+      setIsBuffering(true);
 
       const engine = engineRef.current;
       if (!engine) return;
 
       const downloadedRec = downloads.find((d) => d.id === track.id);
+
+      const applyDspChain = () => {
+        engine.setPlaybackRate(playbackRate);
+        engine.setEqEnabled(eqEnabled);
+        engine.setCompressorEnabled(compressorEnabled);
+        engine.setPreampDb(preampDb);
+        engine.applyEqualizerBands(eqBands);
+      };
 
       const syncMediaSession = () => {
         if ('mediaSession' in navigator) {
@@ -351,6 +431,9 @@ export default function App() {
             title: track.title,
             artist: track.artist,
             album: track.album,
+            artwork: track.coverUrl
+              ? [{ src: track.coverUrl, sizes: '512x512', type: 'image/jpeg' }]
+              : [],
           });
         }
       };
@@ -359,29 +442,33 @@ export default function App() {
         // 1. Prefer locally saved offline Blob from IndexedDB / Capacitor Filesystem
         const offlineBlob =
           directOfflineBlob ?? (await getOfflineAudioBlob(track.id, downloadedRec));
+        if (playbackReqIdRef.current !== reqId) return;
+
         if (offlineBlob) {
           ytBridgeRef.current?.stop();
           activeEngineRef.current = 'html5';
           const objUrl = URL.createObjectURL(offlineBlob);
           await engine.loadSource(objUrl, true);
+          if (playbackReqIdRef.current !== reqId) return;
           setIsOfflinePlayback(true);
-          engine.setPlaybackRate(playbackRate);
-          engine.applyEqualizerBands(eqBands);
+          applyDspChain();
           await engine.play();
+          setIsBuffering(false);
           syncMediaSession();
           return;
         }
 
-        // 2. Direct real SoundCloud vocal-only audio stream (supports 5-band Vocal EQ & FFT Visualizer)
+        // 2. Direct real SoundCloud vocal-only audio stream (full 5-band Vocal EQ & 60fps FFT Spectrum)
         if (track.soundcloudTrackId) {
           ytBridgeRef.current?.stop();
           activeEngineRef.current = 'html5';
           const scUrl = `/api/sc-audio/${encodeURIComponent(track.soundcloudTrackId)}`;
           await engine.loadSource(scUrl, false);
+          if (playbackReqIdRef.current !== reqId) return;
           setIsOfflinePlayback(false);
-          engine.setPlaybackRate(playbackRate);
-          engine.applyEqualizerBands(eqBands);
+          applyDspChain();
           await engine.play();
+          setIsBuffering(false);
           syncMediaSession();
           return;
         }
@@ -392,6 +479,7 @@ export default function App() {
           activeEngineRef.current = 'youtube';
           setIsOfflinePlayback(false);
           await ytBridgeRef.current.playVideo(track.youtubeVideoId, volume, playbackRate);
+          if (playbackReqIdRef.current !== reqId) return;
           syncMediaSession();
           return;
         }
@@ -402,57 +490,107 @@ export default function App() {
           activeEngineRef.current = 'html5';
           const proxyUrl = `/api/stream?url=${encodeURIComponent(track.remoteUrl)}`;
           await engine.loadSource(proxyUrl, false);
+          if (playbackReqIdRef.current !== reqId) return;
           setIsOfflinePlayback(false);
-          engine.setPlaybackRate(playbackRate);
-          engine.applyEqualizerBands(eqBands);
+          applyDspChain();
           await engine.play();
+          setIsBuffering(false);
           syncMediaSession();
           return;
         }
 
-        // 5. Instant pure human vocal-formant WAV audio for studio showcase tracks
-        ytBridgeRef.current?.stop();
-        activeEngineRef.current = 'html5';
-        const blob = generatePureVocalWavBlob(
-          track.synthProfile ?? {
-            notes: [220, 246.94, 261.63, 293.66, 261.63, 220],
-            bpm: 64,
-            vowel: 'ah',
-            layers: 1,
-          },
-          24
-        );
-        const objUrl = URL.createObjectURL(blob);
-        await engine.loadSource(objUrl, true);
-        setIsOfflinePlayback(false);
-        engine.setPlaybackRate(playbackRate);
-        engine.applyEqualizerBands(eqBands);
-        await engine.play();
-        syncMediaSession();
-      } catch {
-        ytBridgeRef.current?.stop();
-        activeEngineRef.current = 'html5';
-        const fallbackBlob = generatePureVocalWavBlob(
-          track.synthProfile ?? {
-            notes: [220, 261.63, 293.66, 261.63, 220],
-            bpm: 64,
-            vowel: 'oh',
-            layers: 2,
-          },
-          24
-        );
-        const objUrl = URL.createObjectURL(fallbackBlob);
-        await engine.loadSource(objUrl, true);
-        engine.applyEqualizerBands(eqBands);
-        try {
+        // 5. Built-in studio showcase vocal tracks only (never used as fake fallback for failed online tracks)
+        if (track.source === 'catalog') {
+          ytBridgeRef.current?.stop();
+          activeEngineRef.current = 'html5';
+          const blob = generatePureVocalWavBlob(
+            track.synthProfile ?? {
+              notes: [220, 246.94, 261.63, 293.66, 261.63, 220],
+              bpm: 64,
+              vowel: 'ah',
+              layers: 1,
+            },
+            24
+          );
+          const objUrl = URL.createObjectURL(blob);
+          await engine.loadSource(objUrl, true);
+          if (playbackReqIdRef.current !== reqId) return;
+          setIsOfflinePlayback(false);
+          applyDspChain();
           await engine.play();
-        } catch {
-          // Browser autoplay policy if triggered without gesture
+          setIsBuffering(false);
+          syncMediaSession();
+          return;
         }
+
+        throw new Error('No playable audio stream found');
+      } catch {
+        if (playbackReqIdRef.current !== reqId) return;
+        setIsPlaying(false);
+        setIsBuffering(false);
+        setPlaybackError(
+          lang === 'ar'
+            ? 'تعذر تشغيل البث الصوتي لهذا المقطع حالياً — اضغط إعادة أو جرّب نسخة أخرى.'
+            : 'Could not stream this track right now — tap Retry or try another source.'
+        );
       }
     },
-    [downloads, eqBands, playbackRate, volume]
+    [downloads, eqBands, eqEnabled, compressorEnabled, preampDb, playbackRate, volume, lang]
   );
+
+  // Automatic fallback when a YouTube track blocks embedded playback (error 101 / 150)
+  useEffect(() => {
+    handleYtFallbackRef.current = (code: number) => {
+      const tr = currentTrack;
+      if (!tr || !tr.youtubeVideoId) return;
+      const reqId = playbackReqIdRef.current;
+
+      void (async () => {
+        try {
+          const matchRes = await fetch(
+            `/api/find-download?q=${encodeURIComponent(`${tr.title} ${tr.artist}`)}`
+          );
+          if (playbackReqIdRef.current !== reqId) return;
+          if (matchRes.ok) {
+            const data = (await matchRes.json()) as { soundcloudTrackId?: string | null };
+            if (data.soundcloudTrackId && engineRef.current) {
+              activeEngineRef.current = 'html5';
+              const scUrl = `/api/sc-audio/${encodeURIComponent(data.soundcloudTrackId)}`;
+              await engineRef.current.loadSource(scUrl, false);
+              if (playbackReqIdRef.current !== reqId) return;
+              engineRef.current.setPlaybackRate(playbackRate);
+              engineRef.current.setEqEnabled(eqEnabled);
+              engineRef.current.setCompressorEnabled(compressorEnabled);
+              engineRef.current.setPreampDb(preampDb);
+              engineRef.current.applyEqualizerBands(eqBands);
+              await engineRef.current.play();
+              setPlaybackError(null);
+              showToast(
+                lang === 'ar'
+                  ? 'تم التبديل تلقائياً إلى بث صوتي مباشر عالي الجودة'
+                  : 'Switched automatically to a direct vocal stream'
+              );
+              return;
+            }
+          }
+        } catch {
+          // fall through to clear error banner
+        }
+
+        if (playbackReqIdRef.current !== reqId) return;
+        const embedBlocked = code === 101 || code === 150;
+        setPlaybackError(
+          embedBlocked
+            ? lang === 'ar'
+              ? 'صاحب الفيديو يمنع التشغيل الخارجي — جرّب نتيجة أخرى أو مصدر ساوند كلاود.'
+              : 'Embedded playback is disabled by the uploader — try another vocal match.'
+            : lang === 'ar'
+            ? 'تعذر تشغيل بث يوتيوب حالياً — اضغط إعادة للمحاولة.'
+            : 'YouTube stream failed — tap Retry or pick another match.'
+        );
+      })();
+    };
+  }, [currentTrack, playbackRate, eqEnabled, compressorEnabled, preampDb, eqBands, lang, showToast]);
 
   const handlePlayToggle = useCallback(
     (track: VocalTrack, list?: VocalTrack[]) => {
@@ -538,6 +676,127 @@ export default function App() {
     el.addEventListener('ended', onHtml5Ended);
     return () => el.removeEventListener('ended', onHtml5Ended);
   }, [repeatMode, queue.length, handleNext]);
+
+  const handleSeek = useCallback((sec: number) => {
+    const safeSec = Math.max(0, sec);
+    if (activeEngineRef.current === 'youtube') {
+      ytBridgeRef.current?.seek(safeSec);
+    } else {
+      engineRef.current?.seek(safeSec);
+    }
+    setCurrentTime(safeSec);
+  }, []);
+
+  const handleSkipBy = useCallback(
+    (deltaSec: number) => {
+      const effectiveDur = duration > 0 ? duration : currentTrack?.durationSec ?? 0;
+      const target = Math.max(0, Math.min(effectiveDur || currentTime + deltaSec, currentTime + deltaSec));
+      handleSeek(target);
+    },
+    [currentTime, duration, currentTrack?.durationSec, handleSeek]
+  );
+
+  const handleCycleAbLoop = useCallback(() => {
+    if (loopA === null) {
+      setLoopA(currentTime);
+      setLoopB(null);
+      showToast(
+        lang === 'ar'
+          ? 'تم تحديد نقطة البداية A — اضغط مجدداً لتحديد نقطة النهاية B'
+          : 'Loop point A set — press again to mark point B'
+      );
+    } else if (loopB === null) {
+      if (currentTime > loopA + 1) {
+        setLoopB(currentTime);
+        handleSeek(loopA);
+        showToast(lang === 'ar' ? 'تم تفعيل التكرار الصوتي A-B' : 'A-B vocal loop active');
+      } else {
+        setLoopA(currentTime);
+      }
+    } else {
+      setLoopA(null);
+      setLoopB(null);
+      showToast(lang === 'ar' ? 'تم إيقاف التكرار A-B' : 'A-B loop cleared');
+    }
+  }, [loopA, loopB, currentTime, handleSeek, lang, showToast]);
+
+  const handleClearAbLoop = useCallback(() => {
+    setLoopA(null);
+    setLoopB(null);
+  }, []);
+
+  // Wire full OS / Bluetooth / Lock-Screen MediaSession Controls
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
+    ms.playbackState = isPlaying ? 'playing' : 'paused';
+
+    const setSafe = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try {
+        ms.setActionHandler(action, handler);
+      } catch {
+        // unsupported action in this browser
+      }
+    };
+
+    setSafe('play', () => {
+      if (currentTrack && !isPlaying) handlePlayToggle(currentTrack);
+    });
+    setSafe('pause', () => {
+      if (currentTrack && isPlaying) handlePlayToggle(currentTrack);
+    });
+    setSafe('previoustrack', handlePrev);
+    setSafe('nexttrack', handleNext);
+    setSafe('seekbackward', (details) => handleSkipBy(-(details.seekOffset ?? 10)));
+    setSafe('seekforward', (details) => handleSkipBy(details.seekOffset ?? 10));
+    setSafe('seekto', (details) => {
+      if (typeof details.seekTime === 'number') handleSeek(details.seekTime);
+    });
+
+    return () => {
+      setSafe('play', null);
+      setSafe('pause', null);
+      setSafe('previoustrack', null);
+      setSafe('nexttrack', null);
+      setSafe('seekbackward', null);
+      setSafe('seekforward', null);
+      setSafe('seekto', null);
+    };
+  }, [isPlaying, currentTrack, handlePlayToggle, handlePrev, handleNext, handleSkipBy, handleSeek]);
+
+  // Pro Desktop Keyboard Shortcuts (Space = Play/Pause, ArrowLeft/Right = ±10s, M = Mute)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        target?.isContentEditable ||
+        target?.getAttribute('role') === 'slider'
+      ) {
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (currentTrack) handlePlayToggle(currentTrack);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleSkipBy(10);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleSkipBy(-10);
+      } else if (e.key === 'm' || e.key === 'M') {
+        const nextVol = volume > 0 ? 0 : 0.85;
+        setVolume(nextVol);
+        engineRef.current?.setVolume(nextVol);
+        ytBridgeRef.current?.setVolume(nextVol);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [currentTrack, handlePlayToggle, handleSkipBy, volume]);
 
   // Strict Universal Music-Free Search Handler (YouTube + SoundCloud + Archive + Curated Studio)
   const handleSearch = useCallback(
@@ -791,8 +1050,8 @@ export default function App() {
             clearJobAfter(100);
             showToast(
               lang === 'ar'
-                ? 'هذا المقطع من يوتيوب يعمل للاستماع المباشر الآن — للتحميل أوفلاين على الهاتف اختر نتيجة «تحميل مباشر» أو استخدم نسخة Android APK'
-                : 'This YouTube track streams live in-app — choose a Direct Download result or install the Android APK for direct YouTube offline saving'
+                ? 'هذا المقطع يعمل للاستماع المباشر الآن — للحفظ أوفلاين على الجهاز اختر نتيجة «تحميل مباشر»'
+                : 'This track streams live in-app — choose a Direct Download result to save offline'
             );
             return;
           }
@@ -1071,6 +1330,25 @@ export default function App() {
     });
   };
 
+  const handleToggleEqEnabled = (enabled: boolean) => {
+    setEqEnabled(enabled);
+    engineRef.current?.setEqEnabled(enabled);
+  };
+
+  const handleToggleCompressorEnabled = (enabled: boolean) => {
+    setCompressorEnabled(enabled);
+    engineRef.current?.setCompressorEnabled(enabled);
+  };
+
+  const handleChangePreampDb = (db: number) => {
+    setPreampDb(db);
+    engineRef.current?.setPreampDb(db);
+  };
+
+  const handleRemoveQueueTrack = (trackId: string) => {
+    setQueue((prev) => prev.filter((item) => item.id !== trackId));
+  };
+
   // Derived Maps & Filtered Lists
   const downloadedIds = useMemo(() => new Set(downloads.map((d) => d.id)), [downloads]);
   const localImports = useMemo(
@@ -1313,32 +1591,39 @@ export default function App() {
               queue={queue}
               lang={lang}
               isPlaying={isPlaying}
+              isBuffering={isBuffering}
               isOfflinePlayback={isOfflinePlayback}
+              playbackError={playbackError}
               currentTime={currentTime}
               duration={duration}
+              bufferedRatio={bufferedRatio}
               volume={volume}
               playbackRate={playbackRate}
               repeatMode={repeatMode}
               shuffle={shuffle}
               sleepMinutesLeft={sleepMinutesLeft}
+              loopA={loopA}
+              loopB={loopB}
               eqPreset={eqPreset}
               eqBands={eqBands}
+              eqEnabled={eqEnabled}
+              compressorEnabled={compressorEnabled}
+              preampDb={preampDb}
               isFavorite={Boolean(currentTrack && favorites.has(currentTrack.id))}
               isDownloaded={Boolean(currentTrack && downloadedIds.has(currentTrack.id))}
-              visualizerBars={visualizerBars}
+              getAudioBars={getAudioBars}
               onPlayPause={() => {
                 if (currentTrack) handlePlayToggle(currentTrack);
               }}
+              onRetryPlayback={() => {
+                if (currentTrack) void loadAndPlayTrack(currentTrack);
+              }}
               onNext={handleNext}
               onPrev={handlePrev}
-              onSeek={(sec) => {
-                if (activeEngineRef.current === 'youtube') {
-                  ytBridgeRef.current?.seek(sec);
-                } else {
-                  engineRef.current?.seek(sec);
-                }
-                setCurrentTime(sec);
-              }}
+              onSeek={handleSeek}
+              onSkipBy={handleSkipBy}
+              onCycleAbLoop={handleCycleAbLoop}
+              onClearAbLoop={handleClearAbLoop}
               onVolumeChange={(v) => {
                 setVolume(v);
                 engineRef.current?.setVolume(v);
@@ -1355,13 +1640,17 @@ export default function App() {
               onToggleShuffle={() => setShuffle((s) => !s)}
               onSelectEqPreset={handleSelectEqPreset}
               onChangeEqBand={handleChangeEqBand}
+              onToggleEqEnabled={handleToggleEqEnabled}
+              onToggleCompressorEnabled={handleToggleCompressorEnabled}
+              onChangePreampDb={handleChangePreampDb}
               onToggleFavorite={handleToggleFavorite}
               onRequestDownload={setDownloadModalTrack}
               onSelectQueueTrack={(tr) => void loadAndPlayTrack(tr)}
+              onRemoveQueueTrack={handleRemoveQueueTrack}
               onSetSleepTimer={setSleepMinutesLeft}
             />
 
-            {/* Quiet Settings / Theme / APK trigger below desktop studio console */}
+            {/* Quiet Settings & Theme Trigger below desktop studio console */}
             <div className="flex items-center justify-between px-1.5 text-xs text-[var(--nb-ink-muted)]">
               <button
                 type="button"
@@ -1369,9 +1658,7 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 hover:text-[var(--nb-ink)] transition-colors whitespace-nowrap"
               >
                 <Settings className="h-3.5 w-3.5" />
-                <span>
-                  {lang === 'ar' ? 'المظهر واللغة وإعدادات Android APK' : 'Theme, Language & APK'}
-                </span>
+                <span>{t.settingsTitle}</span>
               </button>
               <button
                 type="button"
@@ -1391,66 +1678,89 @@ export default function App() {
         </div>
       </main>
 
-      {/* Mobile Docked Compact Now-Playing Bar (visible once user plays or saves a track) */}
+      {/* Mobile Docked Compact Now-Playing Bar (with hairline progress bar & quick next) */}
       {currentTrack && (isPlaying || hasStartedPlayback) && (
         <div className="lg:hidden fixed bottom-[66px] inset-x-3 z-30">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--nb-border-strong)] bg-[var(--nb-surface)]/95 backdrop-blur-md px-3 py-2 shadow-lg">
-            <button
-              type="button"
-              onClick={() => setMobilePlayerOpen(true)}
-              className="flex items-center gap-2.5 min-w-0 flex-1 text-start"
-            >
-              <img
-                src={currentTrack.coverUrl}
-                alt={currentDisplayTitle}
-                referrerPolicy="no-referrer"
-                className="h-9 w-9 rounded-lg object-cover shrink-0 border border-[var(--nb-border)]"
+          <div className="overflow-hidden rounded-2xl border border-[var(--nb-border-strong)] bg-[var(--nb-surface)]/95 backdrop-blur-md shadow-lg">
+            {/* Live Hairline Progress Strip */}
+            <div className="h-0.5 w-full bg-[var(--nb-surface-muted)]" dir="ltr">
+              <div
+                className="h-full bg-[var(--nb-accent)] transition-all duration-150"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    (currentTime / Math.max(1, duration || currentTrack.durationSec)) * 100
+                  )}%`,
+                }}
               />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-[var(--nb-ink)]">
-                  {currentDisplayTitle}
-                </p>
-                <p className="truncate text-[11px] text-[var(--nb-ink-muted)]">
-                  {currentTrack.artist}
-                  {isOfflinePlayback && (
-                    <span className="ms-1.5 text-[var(--nb-brass)] font-medium">
-                      · {lang === 'ar' ? 'أوفلاين من الجهاز' : 'Offline'}
-                    </span>
-                  )}
-                </p>
-              </div>
-            </button>
-            <div className="flex items-center gap-1 shrink-0">
+            </div>
+
+            <div className="flex items-center justify-between gap-2.5 px-3 py-2">
               <button
                 type="button"
                 onClick={() => setMobilePlayerOpen(true)}
-                aria-label={t.equalizer}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)]"
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-start"
               >
-                <Sliders className="h-4 w-4" />
+                <img
+                  src={currentTrack.coverUrl}
+                  alt={currentDisplayTitle}
+                  referrerPolicy="no-referrer"
+                  className="h-9 w-9 rounded-lg object-cover shrink-0 border border-[var(--nb-border)]"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[var(--nb-ink)]">
+                    {currentDisplayTitle}
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--nb-ink-muted)]">
+                    {currentTrack.artist}
+                    {isOfflinePlayback && (
+                      <span className="ms-1.5 text-[var(--nb-brass)] font-medium">
+                        · {lang === 'ar' ? 'أوفلاين من الجهاز' : 'Offline'}
+                      </span>
+                    )}
+                  </p>
+                </div>
               </button>
-              <button
-                type="button"
-                onClick={() => handlePlayToggle(currentTrack)}
-                aria-label={isPlaying ? 'Pause' : 'Play'}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--nb-accent)] text-white"
-              >
-                {isPlaying ? (
-                  <Pause className="h-4 w-4 fill-current" />
-                ) : (
-                  <Play className="h-4 w-4 fill-current ms-0.5" />
-                )}
-              </button>
-              {!isPlaying && (
+              <div className="flex items-center gap-0.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setHasStartedPlayback(false)}
-                  aria-label={t.cancel}
+                  onClick={() => setMobilePlayerOpen(true)}
+                  aria-label={t.equalizer}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)]"
+                >
+                  <Sliders className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePlayToggle(currentTrack)}
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--nb-accent)] text-white"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-4 w-4 fill-current" />
+                  ) : (
+                    <Play className="h-4 w-4 fill-current ms-0.5" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  aria-label={lang === 'ar' ? 'المقطع التالي' : 'Next track'}
                   className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)]"
                 >
-                  <X className="h-4 w-4" />
+                  <SkipForward className="h-4 w-4" />
                 </button>
-              )}
+                {!isPlaying && (
+                  <button
+                    type="button"
+                    onClick={() => setHasStartedPlayback(false)}
+                    aria-label={t.cancel}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1499,32 +1809,39 @@ export default function App() {
             queue={queue}
             lang={lang}
             isPlaying={isPlaying}
+            isBuffering={isBuffering}
             isOfflinePlayback={isOfflinePlayback}
+            playbackError={playbackError}
             currentTime={currentTime}
             duration={duration}
+            bufferedRatio={bufferedRatio}
             volume={volume}
             playbackRate={playbackRate}
             repeatMode={repeatMode}
             shuffle={shuffle}
             sleepMinutesLeft={sleepMinutesLeft}
+            loopA={loopA}
+            loopB={loopB}
             eqPreset={eqPreset}
             eqBands={eqBands}
+            eqEnabled={eqEnabled}
+            compressorEnabled={compressorEnabled}
+            preampDb={preampDb}
             isFavorite={Boolean(currentTrack && favorites.has(currentTrack.id))}
             isDownloaded={Boolean(currentTrack && downloadedIds.has(currentTrack.id))}
-            visualizerBars={visualizerBars}
+            getAudioBars={getAudioBars}
             onPlayPause={() => {
               if (currentTrack) handlePlayToggle(currentTrack);
             }}
+            onRetryPlayback={() => {
+              if (currentTrack) void loadAndPlayTrack(currentTrack);
+            }}
             onNext={handleNext}
             onPrev={handlePrev}
-            onSeek={(sec) => {
-              if (activeEngineRef.current === 'youtube') {
-                ytBridgeRef.current?.seek(sec);
-              } else {
-                engineRef.current?.seek(sec);
-              }
-              setCurrentTime(sec);
-            }}
+            onSeek={handleSeek}
+            onSkipBy={handleSkipBy}
+            onCycleAbLoop={handleCycleAbLoop}
+            onClearAbLoop={handleClearAbLoop}
             onVolumeChange={(v) => {
               setVolume(v);
               engineRef.current?.setVolume(v);
@@ -1541,9 +1858,13 @@ export default function App() {
             onToggleShuffle={() => setShuffle((s) => !s)}
             onSelectEqPreset={handleSelectEqPreset}
             onChangeEqBand={handleChangeEqBand}
+            onToggleEqEnabled={handleToggleEqEnabled}
+            onToggleCompressorEnabled={handleToggleCompressorEnabled}
+            onChangePreampDb={handleChangePreampDb}
             onToggleFavorite={handleToggleFavorite}
             onRequestDownload={setDownloadModalTrack}
             onSelectQueueTrack={(tr) => void loadAndPlayTrack(tr)}
+            onRemoveQueueTrack={handleRemoveQueueTrack}
             onSetSleepTimer={setSleepMinutesLeft}
             isMobileSheet={true}
             onCloseMobileSheet={() => setMobilePlayerOpen(false)}
@@ -1600,14 +1921,18 @@ export default function App() {
         </div>
       )}
 
-      {/* Settings & Capacitor Android APK Modal */}
+      {/* Settings Modal */}
       <SettingsApkModal
         open={settingsOpen}
         lang={lang}
         theme={theme}
+        eqEnabled={eqEnabled}
+        compressorEnabled={compressorEnabled}
         onClose={() => setSettingsOpen(false)}
         onChangeTheme={setTheme}
         onChangeLang={setLang}
+        onToggleEqEnabled={handleToggleEqEnabled}
+        onToggleCompressorEnabled={handleToggleCompressorEnabled}
       />
 
       {/* Live Feedback Toast */}

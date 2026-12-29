@@ -8,6 +8,7 @@ interface YTPlayerInstance {
   setPlaybackRate(rate: number): void;
   getCurrentTime(): number;
   getDuration(): number;
+  getVideoLoadedFraction?: () => number;
   destroy(): void;
 }
 
@@ -22,7 +23,7 @@ interface YTGlobal {
       events?: {
         onReady?: () => void;
         onStateChange?: (ev: { data: number }) => void;
-        onError?: () => void;
+        onError?: (ev: { data: number }) => void;
       };
     }
   ) => YTPlayerInstance;
@@ -30,6 +31,7 @@ interface YTGlobal {
     ENDED: number;
     PLAYING: number;
     PAUSED: number;
+    BUFFERING: number;
   };
 }
 
@@ -52,12 +54,19 @@ function loadYouTubeIframeApi(): Promise<YTGlobal> {
   if (ytApiPromise) return ytApiPromise;
 
   ytApiPromise = new Promise<YTGlobal>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      ytApiPromise = null;
+      reject(new Error('YouTube API timed out'));
+    }, 8000);
+
     const prevReady = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(timeout);
       prevReady?.();
       if (window.YT?.Player) {
         resolve(window.YT);
       } else {
+        ytApiPromise = null;
         reject(new Error('YouTube API failed to initialize'));
       }
     };
@@ -65,7 +74,11 @@ function loadYouTubeIframeApi(): Promise<YTGlobal> {
     const script = document.createElement('script');
     script.src = 'https://www.youtube.com/iframe_api';
     script.async = true;
-    script.onerror = () => reject(new Error('Failed to load YouTube IFrame API'));
+    script.onerror = () => {
+      clearTimeout(timeout);
+      ytApiPromise = null;
+      reject(new Error('Failed to load YouTube IFrame API'));
+    };
     document.head.appendChild(script);
   });
 
@@ -75,20 +88,21 @@ function loadYouTubeIframeApi(): Promise<YTGlobal> {
 export interface YouTubeBridgeCallbacks {
   onPlay: () => void;
   onPause: () => void;
+  onBuffering?: () => void;
   onEnded: () => void;
-  onTimeUpdate: (currentSec: number, durationSec: number) => void;
-  onError: () => void;
+  onTimeUpdate: (currentSec: number, durationSec: number, bufferedRatio: number) => void;
+  onError: (errorCode: number) => void;
 }
 
 /**
  * Hidden YouTube IFrame Audio Bridge allowing real playback of YouTube
- * vocal-only tracks directly from the user's browser, controlled by our Studio Player UI.
+ * vocal-only tracks directly from the user's browser, controlled by our Pro Studio Player UI.
  */
 export class YouTubeAudioBridge {
   private container: HTMLDivElement | null = null;
   private player: YTPlayerInstance | null = null;
   private ready = false;
-  private pendingVideoId: string | null = null;
+  private currentVideoId: string | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private callbacks: YouTubeBridgeCallbacks;
 
@@ -96,13 +110,13 @@ export class YouTubeAudioBridge {
     this.callbacks = callbacks;
   }
 
-  private async ensurePlayer(initialVideoId: string): Promise<void> {
-    if (this.player && this.ready) return;
+  private async ensurePlayer(initialVideoId: string): Promise<boolean> {
+    if (this.player && this.ready) return false;
 
     const YT = await loadYouTubeIframeApi();
     if (!this.container) {
       const div = document.createElement('div');
-      div.id = 'sada-safi-yt-audio-host';
+      div.id = 'nabra-yt-audio-host';
       div.setAttribute('aria-hidden', 'true');
       div.style.position = 'fixed';
       div.style.width = '1px';
@@ -119,7 +133,11 @@ export class YouTubeAudioBridge {
     this.container.innerHTML = '';
     this.container.appendChild(inner);
 
-    await new Promise<void>((resolve) => {
+    await new Promise<void>((resolve, reject) => {
+      const initTimeout = setTimeout(() => {
+        reject(new Error('YouTube player ready timeout'));
+      }, 9000);
+
       this.player = new YT.Player(inner, {
         height: '1',
         width: '1',
@@ -134,12 +152,9 @@ export class YouTubeAudioBridge {
         },
         events: {
           onReady: () => {
+            clearTimeout(initTimeout);
             this.ready = true;
-            if (this.pendingVideoId && this.pendingVideoId !== initialVideoId) {
-              this.player?.loadVideoById(this.pendingVideoId);
-            } else {
-              this.player?.playVideo();
-            }
+            this.currentVideoId = initialVideoId;
             this.startPolling();
             resolve();
           },
@@ -149,16 +164,21 @@ export class YouTubeAudioBridge {
               this.startPolling();
             } else if (ev.data === 2) {
               this.callbacks.onPause();
+            } else if (ev.data === 3) {
+              this.callbacks.onBuffering?.();
             } else if (ev.data === 0) {
               this.callbacks.onEnded();
             }
           },
-          onError: () => {
-            this.callbacks.onError();
+          onError: (ev) => {
+            clearTimeout(initTimeout);
+            this.callbacks.onError(typeof ev?.data === 'number' ? ev.data : -1);
           },
         },
       });
     });
+
+    return true;
   }
 
   private startPolling(): void {
@@ -168,18 +188,21 @@ export class YouTubeAudioBridge {
       try {
         const cur = this.player.getCurrentTime();
         const dur = this.player.getDuration();
+        const buf =
+          typeof this.player.getVideoLoadedFraction === 'function'
+            ? this.player.getVideoLoadedFraction()
+            : 0;
         if (Number.isFinite(cur) && Number.isFinite(dur) && dur > 0) {
-          this.callbacks.onTimeUpdate(cur, dur);
+          this.callbacks.onTimeUpdate(cur, dur, Math.max(0, Math.min(1, buf || 0)));
         }
       } catch {
         // ignore polling errors during transitions
       }
-    }, 500);
+    }, 350);
   }
 
   public async playVideo(videoId: string, volume0to1: number, rate: number): Promise<void> {
-    this.pendingVideoId = videoId;
-    await this.ensurePlayer(videoId);
+    const justInitialized = await this.ensurePlayer(videoId);
     if (this.player && this.ready) {
       this.player.setVolume(Math.round(volume0to1 * 100));
       try {
@@ -187,7 +210,11 @@ export class YouTubeAudioBridge {
       } catch {
         // ignore unsupported rate
       }
-      this.player.loadVideoById(videoId);
+      // Avoid double-loading the same videoId when freshly initialized
+      if (!justInitialized || this.currentVideoId !== videoId) {
+        this.currentVideoId = videoId;
+        this.player.loadVideoById(videoId);
+      }
       this.player.playVideo();
     }
   }
@@ -212,7 +239,7 @@ export class YouTubeAudioBridge {
 
   public seek(sec: number): void {
     if (this.player && this.ready) {
-      this.player.seekTo(sec, true);
+      this.player.seekTo(Math.max(0, sec), true);
     }
   }
 
@@ -244,6 +271,7 @@ export class YouTubeAudioBridge {
     }
     this.player = null;
     this.ready = false;
+    this.currentVideoId = null;
     if (this.container?.parentNode) {
       this.container.parentNode.removeChild(this.container);
     }

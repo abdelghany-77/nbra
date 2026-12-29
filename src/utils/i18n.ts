@@ -71,7 +71,7 @@ export const COPY = {
     chooseQuality: 'اختر جودة وصيغة الحفظ على الجهاز',
     confirmDownload: 'بدء التحميل المحلي',
     cancel: 'إلغاء',
-    settingsTitle: 'الإعدادات وتصدير تطبيق Android APK',
+    settingsTitle: 'الإعدادات',
     themeLabel: 'المظهر',
     themeDark: 'داكن',
     themeLight: 'فاتح',
@@ -79,9 +79,6 @@ export const COPY = {
     sleepTimer: 'مؤقت النوم',
     sleepOff: 'متوقف',
     playbackSpeed: 'سرعة التشغيل',
-    capacitorTitle: 'جاهز للتحويل إلى تطبيق Android APK عبر Capacitor',
-    capacitorDesc:
-      'تم تهيئة المشروع بملف capacitor.config.ts وربط مكتبة @capacitor/filesystem لحفظ الصوتيات في مجلد Documents/Nabra تلقائياً عند التثبيت على أندرويد.',
     downloadedBadge: 'محمّل محلياً',
   },
   en: {
@@ -133,7 +130,7 @@ export const COPY = {
     chooseQuality: 'Choose format & local quality',
     confirmDownload: 'Download to Device',
     cancel: 'Cancel',
-    settingsTitle: 'Settings & Capacitor Android APK Guide',
+    settingsTitle: 'Settings',
     themeLabel: 'Appearance',
     themeDark: 'Dark',
     themeLight: 'Light',
@@ -141,9 +138,6 @@ export const COPY = {
     sleepTimer: 'Sleep Timer',
     sleepOff: 'Off',
     playbackSpeed: 'Playback Speed',
-    capacitorTitle: 'Capacitor Android APK Ready',
-    capacitorDesc:
-      'Configured with capacitor.config.ts and @capacitor/filesystem to save offline audio directly into Documents/Nabra on Android devices.',
     downloadedBadge: 'Saved Locally',
   },
 } as const;

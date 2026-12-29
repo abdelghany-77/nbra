@@ -176,8 +176,8 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
             />
             <span>
               {lang === 'ar'
-                ? 'تصدير نسخة ملف إضافية أيضاً إلى مجلد التنزيلات (يُحفظ تلقائياً في Documents/Nabra على أندرويد)'
-                : 'Also export an extra file copy to Downloads (auto-saved to Documents/Nabra on Android)'}
+                ? 'حفظ نسخة ملف صوتي إضافية في مجلد التنزيلات على الجهاز'
+                : 'Also save an extra audio file copy to your Downloads folder'}
             </span>
           </label>
         </div>

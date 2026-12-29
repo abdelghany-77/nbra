@@ -159,7 +159,7 @@ export async function getStorageEnvironmentInfo(
   return {
     platform: 'web',
     isNative: false,
-    directoryPath: `IndexedDB Vault · Documents/${CAPACITOR_ROOT_DIR}/ (APK)`,
+    directoryPath: 'Nabra / Offline Library',
     permissionState: 'web-indexeddb',
     usedBytes,
     quotaBytes,
