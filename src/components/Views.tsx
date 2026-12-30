@@ -466,24 +466,26 @@ export const SearchView: React.FC<SearchViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Compact Editorial Header */}
       <div>
-        <h1 className="font-display text-2xl font-bold text-[var(--nb-ink)]">{t.navSearch}</h1>
-        <p className="mt-1 text-sm text-[var(--nb-ink-muted)]">
+        <h1 className="font-display text-xl sm:text-2xl font-bold text-[var(--nb-ink)]">
+          {t.navSearch}
+        </h1>
+        <p className="mt-0.5 text-xs sm:text-sm text-[var(--nb-ink-muted)]">
           {lang === 'ar'
-            ? 'ابحث عن أي أغنية أو نشيد مع تصحيح إملائي تلقائي — يتم جلب النسخ بدون موسيقى والأكابيلا فقط.'
-            : 'Search any song or artist with smart spellcheck — returns music-free and vocal-only versions strictly.'}
+            ? 'ابحث عن أي أغنية أو نشيد — يتم جلب النسخ بدون موسيقى والأكابيلا فقط.'
+            : 'Search any song or artist — returns strictly music-free and vocal-only versions.'}
         </p>
       </div>
 
-      {/* Primary Command Search Form + Smart Autocomplete */}
-      <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2.5">
-        <div ref={searchBoxRef} className="relative flex-1">
+      {/* Primary Command Search Form + Smart Autocomplete (Single Row on Mobile & Desktop) */}
+      <form onSubmit={handleSubmit} className="flex items-center gap-2">
+        <div ref={searchBoxRef} className="relative flex-1 min-w-0">
           <label htmlFor="vocal-search-input" className="sr-only">
             {t.searchPlaceholder}
           </label>
-          <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-4 h-4.5 w-4.5 text-[var(--nb-ink-subtle)]" />
+          <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 h-4 w-4 text-[var(--nb-ink-subtle)]" />
           <input
             id="vocal-search-input"
             type="search"
@@ -495,7 +497,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               setShowAutoSuggestions(true);
             }}
             placeholder={t.searchPlaceholder}
-            className="h-12 w-full rounded-xl border border-[var(--nb-border-strong)] bg-[var(--nb-surface)] ps-11 pe-4 text-sm text-[var(--nb-ink)] placeholder:text-[var(--nb-ink-subtle)] focus:border-[var(--nb-accent)] focus:outline-none transition-colors"
+            className="h-11 sm:h-12 w-full rounded-xl border border-[var(--nb-border-strong)] bg-[var(--nb-surface)] ps-10 pe-3 text-sm text-[var(--nb-ink)] placeholder:text-[var(--nb-ink-subtle)] focus:border-[var(--nb-accent)] focus:outline-none transition-colors"
           />
 
           {showAutoSuggestions && autoSuggestions.length > 0 && (
@@ -526,15 +528,16 @@ export const SearchView: React.FC<SearchViewProps> = ({
         <button
           type="submit"
           disabled={loading}
-          className="h-12 px-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--nb-accent)] hover:bg-[var(--nb-accent-hover)] disabled:opacity-60 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+          className="h-11 sm:h-12 px-4 sm:px-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--nb-accent)] hover:bg-[var(--nb-accent-hover)] disabled:opacity-60 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-          <span>{t.searchAction}</span>
+          <span className="hidden sm:inline">{t.searchAction}</span>
+          <span className="sm:hidden">{lang === 'ar' ? 'بحث' : 'Go'}</span>
         </button>
       </form>
 
-      {/* Quick Search Suggestions */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+      {/* Single-Row Scrollable Quick Search Suggestions */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {suggestions.map((term) => (
           <button
             key={term}
@@ -543,7 +546,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               onQueryChange(term);
               onSubmitSearch(term, purityFilter);
             }}
-            className="h-8 px-3 rounded-lg border border-[var(--nb-border)] bg-[var(--nb-surface)] text-xs font-medium text-[var(--nb-ink-muted)] hover:border-[var(--nb-accent)] hover:text-[var(--nb-ink)] transition-colors whitespace-nowrap"
+            className="h-8 px-3 rounded-lg border border-[var(--nb-border)] bg-[var(--nb-surface)] text-xs font-medium text-[var(--nb-ink-muted)] hover:border-[var(--nb-accent)] hover:text-[var(--nb-ink)] transition-colors whitespace-nowrap shrink-0"
           >
             {term}
           </button>
@@ -551,9 +554,9 @@ export const SearchView: React.FC<SearchViewProps> = ({
       </div>
 
       {/* Inline Single-Row Purity Bar + Collapsible Advanced Filters Trigger */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div
-          className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-xl bg-[var(--nb-surface-muted)] p-1 w-full sm:w-auto"
+          className="flex items-center gap-1 rounded-xl bg-[var(--nb-surface-muted)] p-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="group"
           aria-label={lang === 'ar' ? 'مستوى النقاء الصوتي' : 'Vocal purity level'}
         >
@@ -572,7 +575,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 onPurityChange(opt.id);
                 onSubmitSearch(query, opt.id);
               }}
-              className={`h-9 px-3 rounded-lg text-xs font-medium whitespace-nowrap text-center transition-colors ${
+              className={`h-8 sm:h-9 px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 text-center transition-colors ${
                 purityFilter === opt.id
                   ? 'bg-[var(--nb-surface)] text-[var(--nb-ink)] shadow-xs font-semibold'
                   : 'text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)]'
@@ -583,7 +586,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           ))}
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center justify-between sm:justify-end gap-2">
           {hasAnyActiveFilter && (
             <button
               type="button"
@@ -597,7 +600,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             type="button"
             onClick={() => setShowAdvancedFilters((v) => !v)}
             aria-expanded={showAdvancedFilters}
-            className={`h-10 px-3.5 inline-flex items-center gap-2 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+            className={`h-9 sm:h-10 px-3.5 inline-flex items-center gap-2 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
               showAdvancedFilters || activeAdvancedCount > 0
                 ? 'border-[var(--nb-accent)] bg-[var(--nb-accent-soft)] text-[var(--nb-accent-text)]'
                 : 'border-[var(--nb-border-strong)] bg-[var(--nb-surface)] text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)]'
@@ -803,37 +806,25 @@ export const SearchView: React.FC<SearchViewProps> = ({
       )}
 
       {/* Result Summary Bar + Batch Offline Download CTA */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--nb-ink-muted)]">
-        <div className="flex flex-wrap items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-[var(--nb-accent-text)]" />
-          <span>{t.searchLiveNote}</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums font-semibold text-[var(--nb-ink)]">
-            {visibleResults.length}{' '}
-            <span className="font-sans">
-              {lang === 'ar' ? 'نتيجة صافية' : 'pure vocal matches'}
-            </span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-[var(--nb-ink-muted)]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--nb-ink)]">
+            <ShieldCheck className="h-4 w-4 text-[var(--nb-accent-text)] shrink-0" />
+            <span className="font-mono tabular-nums">{visibleResults.length}</span>
+            <span>{lang === 'ar' ? 'نتيجة صافية' : 'pure vocal matches'}</span>
           </span>
           {liveSourceCount > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">
-                +{liveSourceCount}{' '}
-                <span className="font-sans">
-                  {lang === 'ar' ? 'من البحث الشامل المباشر' : 'live universal results'}
-                </span>
-              </span>
-            </>
+            <span className="text-[var(--nb-ink-muted)]">
+              <span className="font-mono tabular-nums">+{liveSourceCount}</span>{' '}
+              {lang === 'ar' ? 'مباشر' : 'live'}
+            </span>
           )}
           {filteredOutCount > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>
-                {lang === 'ar'
-                  ? `تم استبعاد ${filteredOutCount} نتائج غير صوتية`
-                  : `${filteredOutCount} musical results excluded`}
-              </span>
-            </>
+            <span className="text-[var(--nb-ink-subtle)]">
+              {lang === 'ar'
+                ? `استُبعد ${filteredOutCount} بموسيقى`
+                : `${filteredOutCount} musical filtered`}
+            </span>
           )}
         </div>
 
@@ -841,7 +832,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           <button
             type="button"
             onClick={() => onBatchDownload(visibleResults.filter((tr) => !downloadedIds.has(tr.id)))}
-            className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--nb-accent-soft)] hover:bg-[var(--nb-accent)]/20 text-[var(--nb-accent-text)] text-xs font-semibold transition-colors whitespace-nowrap"
+            className="h-9 px-3.5 self-start sm:self-auto inline-flex items-center gap-1.5 rounded-xl bg-[var(--nb-accent-soft)] hover:bg-[var(--nb-accent)]/20 text-[var(--nb-accent-text)] text-xs font-semibold transition-colors whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5" />
             <span>
