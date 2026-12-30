@@ -16,6 +16,7 @@ import {
   scoreTrackRelevance,
 } from '../utils/vocalFilter';
 import { isCapacitorNative } from './localStorageDb';
+import { searchSoundCloudNative } from './nativeSoundCloud';
 
 const YOUTUBE_VIDEO_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 const ALLOWED_ARCHIVE_HOST = /^(?:archive\.org|[a-z0-9-]+\.(?:us|ca|eu)?\.?archive\.org)$/i;
@@ -462,10 +463,41 @@ export async function searchUniversalVocalTracks({
   }
 
   if (isCapacitorNative()) {
-    const [ytResult, iaResult] = await Promise.all([
+    const [ytResult, scInitial, iaResult] = await Promise.all([
       searchYouTubeNativeInnertube(universalQuery, purity, extraBlockedTerms, safePage),
+      searchSoundCloudNative(universalQuery, purity, extraBlockedTerms, safePage),
       searchArchiveNative(archiveQuery, purity, extraBlockedTerms, safePage),
     ]);
+
+    let scResult = scInitial;
+    if (
+      safePage === 1 &&
+      ytResult.correctedQuery &&
+      ytResult.correctedQuery.toLowerCase() !== sanitizedQuery.toLowerCase() &&
+      scResult.tracks.length < 5
+    ) {
+      const correctedUniversal = buildUniversalVocalSearchTerm(ytResult.correctedQuery, purity);
+      scResult = await searchSoundCloudNative(
+        correctedUniversal,
+        purity,
+        extraBlockedTerms,
+        safePage
+      );
+    }
+
+    const coreForRank = (ytResult.correctedQuery ?? sanitizedQuery).trim();
+    const scStrong: VocalTrack[] = [];
+    const scSecondary: VocalTrack[] = [];
+    for (const tr of scResult.tracks) {
+      const rel = coreForRank
+        ? scoreTrackRelevance(coreForRank, tr.title, tr.artist)
+        : { matched: 1, total: 1, ratio: 1 };
+      if (rel.ratio >= 0.6) {
+        scStrong.push(tr);
+      } else {
+        scSecondary.push(tr);
+      }
+    }
 
     const seen = new Set<string>();
     const merged: VocalTrack[] = [];
@@ -476,12 +508,32 @@ export async function searchUniversalVocalTracks({
       }
     };
 
-    for (const tr of ytResult.tracks) pushUnique(tr);
+    let scStrongIdx = 0;
+    let ytIdx = 0;
+    let scSecIdx = 0;
+    while (
+      scStrongIdx < scStrong.length ||
+      ytIdx < ytResult.tracks.length ||
+      scSecIdx < scSecondary.length
+    ) {
+      for (let k = 0; k < 3 && scStrongIdx < scStrong.length; k += 1) {
+        pushUnique(scStrong[scStrongIdx++]);
+      }
+      for (let k = 0; k < 2 && ytIdx < ytResult.tracks.length; k += 1) {
+        pushUnique(ytResult.tracks[ytIdx++]);
+      }
+      for (let k = 0; k < 2 && scSecIdx < scSecondary.length; k += 1) {
+        pushUnique(scSecondary[scSecIdx++]);
+      }
+    }
+
     for (const tr of iaResult.tracks) pushUnique(tr);
     for (const tr of localMatches) pushUnique(tr);
 
-    const liveSourceCount = ytResult.tracks.length + iaResult.tracks.length;
-    const filteredOutCount = ytResult.filteredOutCount + iaResult.filteredOutCount;
+    const liveSourceCount =
+      ytResult.tracks.length + scResult.tracks.length + iaResult.tracks.length;
+    const filteredOutCount =
+      ytResult.filteredOutCount + scResult.filteredOutCount + iaResult.filteredOutCount;
 
     return {
       tracks: merged,

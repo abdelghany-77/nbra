@@ -253,23 +253,89 @@ export function scoreTrackRelevance(
 }
 
 /**
+ * Cleans noisy YouTube/SoundCloud track titles (stripping emojis, brackets, bitrate tags,
+ * "بدون موسيقى" suffixes, and splitting bilingual `|` titles into focused search queries)
+ * so SoundCloud fallback matching finds the exact song reliably.
+ */
+export function extractCleanSongSearchCandidates(title: string, artist = ''): string[] {
+  const cleanSegment = (raw: string): string =>
+    raw
+      .normalize('NFKC')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, ' ')
+      .replace(
+        /(?:بدون\s*موسيق[ىي]|بلا\s*موسيق[ىي]|من\s*غير\s*موسيق[ىي]|بدون\s*[إا]يقاع|سحب\s*(?:ال)?موسيق[ىي]|غناء\s*فقط|نسخ[ةه]\s*صوتي[ةه]|صوت\s*فقط|فوكال\s*فقط|أ?كابيلا|vocals?\s+only|without\s+music|no\s+music|acapella|official\s+(?:audio|video|lyric\s+video)?|lyrics?|arabic|english|128\s*kbps|256\s*kbps|320\s*kbps|\bhq\b|\bhd\b|\.mp3|\.m4a)/gi,
+        ' '
+      )
+      .replace(/[|_•·~—–-]+/g, ' ')
+      .replace(/[()[\]{}"'«»]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const rawParts = title
+    .split(/[|¦/\\]+/)
+    .map((p) => cleanSegment(p))
+    .filter((p) => p.length >= 2);
+
+  const fullCleaned = cleanSegment(title);
+  const candidates: string[] = [];
+  const pushUnique = (val: string) => {
+    const trimmed = val.replace(/\s+/g, ' ').trim();
+    if (trimmed.length < 2) return;
+    if (!candidates.some((c) => normalizeArabicText(c) === normalizeArabicText(trimmed))) {
+      candidates.push(trimmed);
+    }
+  };
+
+  // Prefer Arabic segments first (for Arabic titles), then English segments, then full title
+  const arabicParts = rawParts.filter((p) => /[\u0600-\u06FF]/.test(p));
+  const latinParts = rawParts.filter((p) => !/[\u0600-\u06FF]/.test(p));
+  for (const p of arabicParts) pushUnique(p);
+  for (const p of latinParts) pushUnique(p);
+  if (fullCleaned) pushUnique(fullCleaned);
+
+  // If the title itself is very short (1-2 words) and artist is not a generic studio/no-music channel name, append artist
+  const cleanedArtist = cleanSegment(artist).replace(
+    /\b(?:studio|official|channel|records|music|tv|tube|قناة|استوديو|ستوديو|الرسمية)\b/gi,
+    ''
+  ).trim();
+  if (
+    cleanedArtist.length >= 2 &&
+    candidates[0] &&
+    extractMeaningfulTokens(candidates[0]).length <= 2 &&
+    !normalizeArabicText(candidates[0]).includes(normalizeArabicText(cleanedArtist))
+  ) {
+    pushUnique(`${candidates[0]} ${cleanedArtist}`);
+  }
+
+  return candidates.slice(0, 4);
+}
+
+/**
  * Strictly validates that a candidate downloadable track represents the same requested song
- * (prevents matching an unrelated song that happens to share one common word).
+ * (prevents matching an unrelated song that happens to share one common word, while handling
+ * bilingual YouTube titles like "Maher Zain - Mawlaya | ماهر زين - مولاي").
  */
 export function doesTrackMatchRequestedSong(
   requestedTitle: string,
   candidateTitle: string,
   candidateArtist = ''
 ): boolean {
-  const { matched, total, ratio } = scoreTrackRelevance(
-    requestedTitle,
-    candidateTitle,
-    candidateArtist
-  );
-  if (total === 0) return false;
-  if (total === 1) return matched === 1;
-  if (total === 2) return matched === 2;
-  return matched >= 2 && ratio >= 0.55;
+  const segments = extractCleanSongSearchCandidates(requestedTitle);
+  const toCheck = segments.length > 0 ? segments : [requestedTitle];
+
+  for (const seg of toCheck) {
+    const { matched, total, ratio } = scoreTrackRelevance(
+      seg,
+      candidateTitle,
+      candidateArtist
+    );
+    if (total === 0) continue;
+    if (total === 1 && matched === 1) return true;
+    if (total === 2 && matched === 2) return true;
+    if (total >= 3 && matched >= 2 && ratio >= 0.55) return true;
+  }
+
+  return false;
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   detectBlockedMusicalTerms,
   doesTrackMatchRequestedSong,
   evaluateVocalPurity,
+  extractCleanSongSearchCandidates,
   filterVocalTracks,
   sanitizeFilename,
   scoreTrackRelevance,
@@ -26,6 +27,7 @@ const __dirname = path.dirname(__filename);
 
 const ALLOWED_ARCHIVE_HOST = /^(?:archive\.org|[a-z0-9-]+\.(?:us|ca|eu)?\.?archive\.org)$/i;
 const ALLOWED_SC_MEDIA_HOST = /^(?:[a-z0-9-]+\.)*(?:soundcloud\.cloud|sndcdn\.com)$/i;
+const ALLOWED_YT_MEDIA_HOST = /^[a-z0-9-]+\.googlevideo\.com$/i;
 const YOUTUBE_VIDEO_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 const SOUNDCLOUD_TRACK_ID_RE = /^\d{4,15}$/;
 const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024; // 25 MB safety cap
@@ -377,6 +379,128 @@ async function searchYouTubeVocalOnly(
   } catch {
     return { tracks: [], correctedQuery: null, filteredOutCount: 0 };
   }
+}
+
+interface YouTubeAdaptiveFormat {
+  url?: string;
+  mimeType?: string;
+  itag?: number;
+  bitrate?: number;
+  contentLength?: string;
+}
+
+const YT_AUDIO_CLIENTS = [
+  {
+    userAgent:
+      'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+    headerClientName: '28',
+    client: {
+      clientName: 'ANDROID_VR',
+      clientVersion: '1.65.10',
+      deviceMake: 'Oculus',
+      deviceModel: 'Quest 3',
+      androidSdkVersion: 32,
+      osName: 'Android',
+      osVersion: '12L',
+      hl: 'ar',
+    },
+  },
+  {
+    userAgent: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
+    headerClientName: '5',
+    client: {
+      clientName: 'IOS',
+      clientVersion: '20.10.4',
+      deviceMake: 'Apple',
+      deviceModel: 'iPhone16,2',
+      osName: 'iPhone',
+      osVersion: '18.3.2.22D82',
+      hl: 'ar',
+    },
+  },
+];
+
+/**
+ * Attempts to fetch direct playable/downloadable audio (.m4a/.webm) for a YouTube video ID
+ * via Innertube mobile clients with chunked Range requests.
+ */
+async function downloadYouTubeAudioBuffer(
+  videoId: string
+): Promise<{ buffer: Buffer; contentType: string; ext: string } | null> {
+  if (!YOUTUBE_VIDEO_ID_RE.test(videoId)) return null;
+
+  for (const preset of YT_AUDIO_CLIENTS) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      const playerRes = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': preset.userAgent,
+          'X-YouTube-Client-Name': preset.headerClientName,
+          'X-YouTube-Client-Version': preset.client.clientVersion,
+        },
+        body: JSON.stringify({
+          context: { client: preset.client },
+          videoId,
+          contentCheckOk: true,
+          racyCheckOk: true,
+        }),
+      });
+      clearTimeout(timeout);
+      if (!playerRes.ok) continue;
+
+      const data = (await playerRes.json()) as {
+        playabilityStatus?: { status?: string };
+        streamingData?: { adaptiveFormats?: YouTubeAdaptiveFormat[] };
+      };
+      if (data.playabilityStatus?.status && data.playabilityStatus.status !== 'OK') continue;
+
+      const formats = data.streamingData?.adaptiveFormats ?? [];
+      const mp4Formats = formats
+        .filter((f) => Boolean(f.url) && Boolean(f.mimeType?.startsWith('audio/mp4')))
+        .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0));
+      const webmFormats = formats
+        .filter((f) => Boolean(f.url) && Boolean(f.mimeType?.startsWith('audio/webm')))
+        .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0));
+
+      const chosen = mp4Formats[0] ?? webmFormats[0];
+      if (!chosen?.url) continue;
+
+      const parsed = new URL(chosen.url);
+      if (parsed.protocol !== 'https:' || !ALLOWED_YT_MEDIA_HOST.test(parsed.hostname)) continue;
+
+      const expectedLen = Number(chosen.contentLength ?? 0);
+      if (expectedLen > MAX_DOWNLOAD_BYTES) continue;
+
+      // Use ranged fetch to avoid YouTube un-ranged stream throttling
+      const headers: Record<string, string> = { 'User-Agent': preset.userAgent };
+      if (expectedLen > 0) {
+        headers.Range = `bytes=0-${expectedLen - 1}`;
+      }
+      const dlCtrl = new AbortController();
+      const dlTimeout = setTimeout(() => dlCtrl.abort(), 14000);
+      const audioRes = await fetch(parsed.toString(), { headers, signal: dlCtrl.signal });
+      clearTimeout(dlTimeout);
+      if (!audioRes.ok && audioRes.status !== 206) continue;
+
+      const buf = Buffer.from(await audioRes.arrayBuffer());
+      if (buf.byteLength < 10_000 || buf.byteLength > MAX_DOWNLOAD_BYTES) continue;
+
+      const isWebm = Boolean(chosen.mimeType?.startsWith('audio/webm'));
+      return {
+        buffer: buf,
+        contentType: isWebm ? 'audio/webm' : 'audio/mp4',
+        ext: isWebm ? 'webm' : 'm4a',
+      };
+    } catch {
+      // Try next preset
+    }
+  }
+
+  return null;
 }
 
 /* ============================================================================
@@ -1041,7 +1165,22 @@ async function startServer() {
       }
     }
 
-    // Interleave YouTube & direct-downloadable SoundCloud results cleanly (3 YT, 3 SC, ...)
+    // Prioritize exact-matching directly-downloadable SoundCloud tracks FIRST,
+    // then interleave YouTube and remaining SoundCloud tracks so users can download top results in 1 tap.
+    const coreQueryForRank = (ytResult.correctedQuery ?? sanitizedQuery).trim();
+    const scStrong: VocalTrack[] = [];
+    const scSecondary: VocalTrack[] = [];
+    for (const tr of scResult.tracks) {
+      const rel = coreQueryForRank
+        ? scoreTrackRelevance(coreQueryForRank, tr.title, tr.artist)
+        : { matched: 1, total: 1, ratio: 1 };
+      if (rel.ratio >= 0.6) {
+        scStrong.push(tr);
+      } else {
+        scSecondary.push(tr);
+      }
+    }
+
     const interleaved: VocalTrack[] = [];
     const seenTrackIds = new Set<string>();
     const pushUnique = (tr: VocalTrack) => {
@@ -1051,14 +1190,19 @@ async function startServer() {
       }
     };
 
+    // Lead with up to 3 high-relevance directly-downloadable SoundCloud results
+    let scStrongIdx = 0;
     let ytIdx = 0;
-    let scIdx = 0;
-    while (ytIdx < ytResult.tracks.length || scIdx < scResult.tracks.length) {
-      for (let k = 0; k < 3 && ytIdx < ytResult.tracks.length; k += 1) {
+    let scSecIdx = 0;
+    while (scStrongIdx < scStrong.length || ytIdx < ytResult.tracks.length || scSecIdx < scSecondary.length) {
+      for (let k = 0; k < 3 && scStrongIdx < scStrong.length; k += 1) {
+        pushUnique(scStrong[scStrongIdx++]);
+      }
+      for (let k = 0; k < 2 && ytIdx < ytResult.tracks.length; k += 1) {
         pushUnique(ytResult.tracks[ytIdx++]);
       }
-      for (let k = 0; k < 3 && scIdx < scResult.tracks.length; k += 1) {
-        pushUnique(scResult.tracks[scIdx++]);
+      for (let k = 0; k < 2 && scSecIdx < scSecondary.length; k += 1) {
+        pushUnique(scSecondary[scSecIdx++]);
       }
     }
     for (const tr of iaResult.tracks) pushUnique(tr);
@@ -1118,23 +1262,94 @@ async function startServer() {
   });
 
   /**
-   * Helper to locate a matching direct-downloadable SoundCloud vocal-only copy
-   * when downloading a YouTube vocal-only search result.
+   * Direct YouTube Vocal-Only Audio Download Endpoint (when allowed by upstream Innertube)
    */
-  app.get('/api/find-download', async (req, res) => {
-    const rawQ = typeof req.query.q === 'string' ? req.query.q.slice(0, 100) : '';
-    if (rawQ.length < 2) {
-      res.json({ soundcloudTrackId: null });
+  app.get('/api/yt-audio/:videoId', async (req, res) => {
+    const videoId = req.params.videoId ?? '';
+    if (!YOUTUBE_VIDEO_ID_RE.test(videoId)) {
+      res.status(400).json({ error: 'Invalid video ID' });
       return;
     }
-    const universal = buildUniversalVocalSearchTerm(rawQ, 'all');
-    const sc = await searchSoundCloudVocalOnly(universal, 'all');
-    const strictMatch = sc.tracks.find((tr) =>
-      doesTrackMatchRequestedSong(rawQ, tr.title, tr.artist)
+
+    try {
+      const result = await downloadYouTubeAudioBuffer(videoId);
+      if (!result) {
+        res.status(404).json({ error: 'Direct YouTube audio unavailable for this track' });
+        return;
+      }
+
+      res.setHeader('Content-Type', result.contentType);
+      res.setHeader('Content-Length', String(result.buffer.byteLength));
+      res.setHeader('Accept-Ranges', 'bytes');
+
+      if (req.query.download === '1') {
+        const rawName =
+          typeof req.query.filename === 'string' ? req.query.filename : `vocal_${videoId}`;
+        res.setHeader(
+          'Content-Disposition',
+          buildSafeContentDisposition(rawName, result.ext, `vocal_${videoId}`)
+        );
+      }
+
+      res.end(result.buffer);
+    } catch {
+      res.status(502).json({ error: 'Failed to retrieve YouTube audio' });
+    }
+  });
+
+  /**
+   * Helper to locate a matching direct-downloadable SoundCloud vocal-only copy
+   * when downloading a YouTube vocal-only search result.
+   * Cleans bilingual titles and noisy channel names before searching SoundCloud.
+   */
+  app.get('/api/find-download', async (req, res) => {
+    const rawTitle = typeof req.query.title === 'string' ? req.query.title.slice(0, 140) : '';
+    const rawArtist = typeof req.query.artist === 'string' ? req.query.artist.slice(0, 80) : '';
+    const rawQ = typeof req.query.q === 'string' ? req.query.q.slice(0, 140) : '';
+    const primaryTitle = rawTitle || rawQ;
+
+    if (primaryTitle.length < 2) {
+      res.json({ soundcloudTrackId: null, matchedTitle: null });
+      return;
+    }
+
+    const candidates = extractCleanSongSearchCandidates(primaryTitle, rawArtist);
+    const queriesToTry = (candidates.length > 0 ? candidates : [primaryTitle]).slice(0, 3);
+
+    const searchLists = await Promise.all(
+      queriesToTry.map((cand) =>
+        searchSoundCloudVocalOnly(buildUniversalVocalSearchTerm(cand, 'all'), 'all')
+      )
     );
+
+    const seen = new Set<string>();
+    const allCandidates: VocalTrack[] = [];
+    for (const list of searchLists) {
+      for (const tr of list.tracks) {
+        if (tr.soundcloudTrackId && !seen.has(tr.soundcloudTrackId)) {
+          seen.add(tr.soundcloudTrackId);
+          allCandidates.push(tr);
+        }
+      }
+    }
+
+    let bestMatch: { track: VocalTrack; score: number } | null = null;
+    for (const tr of allCandidates) {
+      if (!doesTrackMatchRequestedSong(primaryTitle, tr.title, tr.artist)) continue;
+      let bestRel = 0;
+      for (const cand of queriesToTry) {
+        const rel = scoreTrackRelevance(cand, tr.title, tr.artist);
+        const s = rel.ratio * 10 + rel.matched;
+        if (s > bestRel) bestRel = s;
+      }
+      if (!bestMatch || bestRel > bestMatch.score) {
+        bestMatch = { track: tr, score: bestRel };
+      }
+    }
+
     res.json({
-      soundcloudTrackId: strictMatch?.soundcloudTrackId ?? null,
-      matchedTitle: strictMatch?.title ?? null,
+      soundcloudTrackId: bestMatch?.track.soundcloudTrackId ?? null,
+      matchedTitle: bestMatch?.track.title ?? null,
     });
   });
 

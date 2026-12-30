@@ -56,6 +56,10 @@ import {
 } from './services/localStorageDb';
 import { downloadYouTubeAudioOnNativePhone } from './services/nativeCapacitorDownloader';
 import {
+  downloadSoundCloudAudioNative,
+  findMatchingSoundCloudTrackNative,
+} from './services/nativeSoundCloud';
+import {
   fetchArchiveBlobDirect,
   searchUniversalVocalTracks,
 } from './services/universalSearch';
@@ -483,8 +487,18 @@ export default function App() {
         if (track.soundcloudTrackId) {
           ytBridgeRef.current?.stop();
           activeEngineRef.current = 'html5';
-          const scUrl = `/api/sc-audio/${encodeURIComponent(track.soundcloudTrackId)}`;
-          await engine.loadSource(scUrl, false);
+          if (isCapacitorNative()) {
+            const nativeSc = await downloadSoundCloudAudioNative(track.soundcloudTrackId);
+            if (playbackReqIdRef.current !== reqId) return;
+            if (!nativeSc) {
+              throw new Error('Native SoundCloud audio unavailable');
+            }
+            const objUrl = URL.createObjectURL(nativeSc.blob);
+            await engine.loadSource(objUrl, true);
+          } else {
+            const scUrl = `/api/sc-audio/${encodeURIComponent(track.soundcloudTrackId)}`;
+            await engine.loadSource(scUrl, false);
+          }
           if (playbackReqIdRef.current !== reqId) return;
           setIsOfflinePlayback(false);
           applyDspChain();
@@ -571,11 +585,17 @@ export default function App() {
       void (async () => {
         try {
           if (isCapacitorNative()) {
-            const nativeYt = await downloadYouTubeAudioOnNativePhone(tr.youtubeVideoId!);
+            let nativeAudio = await downloadYouTubeAudioOnNativePhone(tr.youtubeVideoId!);
+            if (!nativeAudio) {
+              const scFallbackId = await findMatchingSoundCloudTrackNative(tr.title, tr.artist);
+              if (scFallbackId) {
+                nativeAudio = await downloadSoundCloudAudioNative(scFallbackId);
+              }
+            }
             if (playbackReqIdRef.current !== reqId) return;
-            if (nativeYt && engineRef.current) {
+            if (nativeAudio && engineRef.current) {
               activeEngineRef.current = 'html5';
-              const objUrl = URL.createObjectURL(nativeYt.blob);
+              const objUrl = URL.createObjectURL(nativeAudio.blob);
               await engineRef.current.loadSource(objUrl, true);
               if (playbackReqIdRef.current !== reqId) return;
               engineRef.current.setPlaybackRate(playbackRate);
@@ -594,7 +614,7 @@ export default function App() {
             }
           } else {
             const matchRes = await fetch(
-              `/api/find-download?q=${encodeURIComponent(`${tr.title} ${tr.artist}`)}`
+              `/api/find-download?title=${encodeURIComponent(tr.title)}&artist=${encodeURIComponent(tr.artist)}`
             );
             if (playbackReqIdRef.current !== reqId) return;
             if (matchRes.ok) {
@@ -1033,18 +1053,26 @@ export default function App() {
         let blob: Blob | null = null;
         let mimeType = format === 'wav-pure' ? 'audio/wav' : 'audio/mp4';
 
-        // 1. Direct real SoundCloud vocal-only audio download (.m4a / .mp3) on Web
-        if (track.soundcloudTrackId && !isCapacitorNative()) {
+        // 1. Direct real SoundCloud vocal-only audio download (.m4a / .mp3) on both Web and Android APK
+        if (track.soundcloudTrackId) {
           try {
             updateJob({ progress: 38 });
-            const res = await fetch(
-              `/api/sc-audio/${encodeURIComponent(track.soundcloudTrackId)}?download=1&filename=${encodeURIComponent(track.title)}`
-            );
-            if (res.ok) {
-              const fetched = await res.blob();
-              if (fetched.size > 10_000) {
-                blob = fetched;
-                mimeType = fetched.type || 'audio/mp4';
+            if (isCapacitorNative()) {
+              const nativeSc = await downloadSoundCloudAudioNative(track.soundcloudTrackId);
+              if (nativeSc) {
+                blob = nativeSc.blob;
+                mimeType = nativeSc.mimeType;
+              }
+            } else {
+              const res = await fetch(
+                `/api/sc-audio/${encodeURIComponent(track.soundcloudTrackId)}?download=1&filename=${encodeURIComponent(track.title)}`
+              );
+              if (res.ok) {
+                const fetched = await res.blob();
+                if (fetched.size > 10_000) {
+                  blob = fetched;
+                  mimeType = fetched.type || 'audio/mp4';
+                }
               }
             }
           } catch {
@@ -1053,43 +1081,71 @@ export default function App() {
         }
 
         // 2. For YouTube results:
-        //    - On Android APK: download directly via CapacitorHttp multi-client Innertube (skipping nonexistent /api/*)
-        //    - On Web: locate an exact-match vocal-only SoundCloud copy via /api/find-download
+        //    - On Android APK: download directly via CapacitorHttp multi-client Innertube, then fall back to native SoundCloud mirror
+        //    - On Web: try direct /api/yt-audio first, then locate an exact-match vocal-only SoundCloud copy via cleaned /api/find-download
         if (!blob && track.youtubeVideoId) {
           if (isCapacitorNative()) {
-            updateJob({ progress: 48 });
+            updateJob({ progress: 36 });
             const nativeYt = await downloadYouTubeAudioOnNativePhone(track.youtubeVideoId);
             if (nativeYt) {
               blob = nativeYt.blob;
               mimeType = nativeYt.mimeType;
+            } else {
+              updateJob({ progress: 55 });
+              const scMatchId = await findMatchingSoundCloudTrackNative(track.title, track.artist);
+              if (scMatchId) {
+                const nativeSc = await downloadSoundCloudAudioNative(scMatchId);
+                if (nativeSc) {
+                  blob = nativeSc.blob;
+                  mimeType = nativeSc.mimeType;
+                }
+              }
             }
           } else {
             try {
               updateJob({ progress: 30 });
-              const matchRes = await fetch(
-                `/api/find-download?q=${encodeURIComponent(`${track.title} ${track.artist}`)}`
+              const ytRes = await fetch(
+                `/api/yt-audio/${encodeURIComponent(track.youtubeVideoId)}?download=1&filename=${encodeURIComponent(track.title)}`
               );
-              if (matchRes.ok) {
-                const matchData = (await matchRes.json()) as {
-                  soundcloudTrackId?: string | null;
-                };
-                const scId = matchData.soundcloudTrackId;
-                if (scId) {
-                  updateJob({ progress: 52 });
-                  const audioRes = await fetch(
-                    `/api/sc-audio/${encodeURIComponent(scId)}?download=1&filename=${encodeURIComponent(track.title)}`
-                  );
-                  if (audioRes.ok) {
-                    const fetched = await audioRes.blob();
-                    if (fetched.size > 10_000) {
-                      blob = fetched;
-                      mimeType = fetched.type || 'audio/mp4';
-                    }
-                  }
+              if (ytRes.ok) {
+                const fetched = await ytRes.blob();
+                if (fetched.size > 10_000) {
+                  blob = fetched;
+                  mimeType = fetched.type || 'audio/mp4';
                 }
               }
             } catch {
               blob = null;
+            }
+
+            if (!blob) {
+              try {
+                updateJob({ progress: 44 });
+                const matchRes = await fetch(
+                  `/api/find-download?title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(track.artist)}`
+                );
+                if (matchRes.ok) {
+                  const matchData = (await matchRes.json()) as {
+                    soundcloudTrackId?: string | null;
+                  };
+                  const scId = matchData.soundcloudTrackId;
+                  if (scId) {
+                    updateJob({ progress: 62 });
+                    const audioRes = await fetch(
+                      `/api/sc-audio/${encodeURIComponent(scId)}?download=1&filename=${encodeURIComponent(track.title)}`
+                    );
+                    if (audioRes.ok) {
+                      const fetched = await audioRes.blob();
+                      if (fetched.size > 10_000) {
+                        blob = fetched;
+                        mimeType = fetched.type || 'audio/mp4';
+                      }
+                    }
+                  }
+                }
+              } catch {
+                blob = null;
+              }
             }
           }
 
@@ -1098,8 +1154,8 @@ export default function App() {
             clearJobAfter(100);
             showToast(
               lang === 'ar'
-                ? 'هذا المقطع متاح للاستماع المباشر فقط — اختر نتيجة «تحميل مباشر» لحفظه على جهازك'
-                : 'This track streams live in-app — choose a Direct Download result to save offline'
+                ? 'هذا المقطع من يوتيوب محمي ضد التنزيل حالياً — جرّب نتيجة عليها علامة «تحميل مباشر» لحفظها على جهازك'
+                : 'This YouTube track is protected from direct download — pick a Direct result to save offline'
             );
             return;
           }

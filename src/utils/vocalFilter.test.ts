@@ -6,6 +6,7 @@ import {
   doesTrackMatchRequestedSong,
   estimateDownloadSize,
   evaluateVocalPurity,
+  extractCleanSongSearchCandidates,
   filterVocalTracks,
   formatDuration,
   formatFileSize,
@@ -204,4 +205,31 @@ test('universal vocal query builder and fuzzy Arabic typo matching work accurate
   assert.equal(evaluateVocalPurity({ title: 'غناء فقط - يا طيبة' }).allowed, true);
   assert.equal(evaluateVocalPurity({ title: 'Track Name - Isolated Vocals' }).allowed, true);
   assert.equal(evaluateVocalPurity({ title: 'Song Title (Raw Vocals No Beats)' }).allowed, true);
+});
+
+test('extractCleanSongSearchCandidates cleans bilingual YouTube titles for accurate fallback matching', () => {
+  const candidates = extractCleanSongSearchCandidates(
+    'Maher Zain - Mawlaya (Arabic) | (ماهر زين - مولاي بدون موسيقى)',
+    'Awakening Music Official'
+  );
+  assert.ok(candidates.some((c) => c.includes('ماهر زين') && c.includes('مولاي')));
+  assert.ok(candidates.some((c) => c.toLowerCase().includes('maher zain') && c.toLowerCase().includes('mawlaya')));
+
+  // Bilingual YouTube title matches Arabic SoundCloud title cleanly
+  assert.equal(
+    doesTrackMatchRequestedSong(
+      'Maher Zain - Mawlaya (Arabic) | (ماهر زين - مولاي بدون موسيقى)',
+      'ماهر زين مولاي بدون موسيقى',
+      'Maher Zain Fans'
+    ),
+    true
+  );
+
+  // Fancy unicode uploader name does not pollute candidate queries
+  const wegzCandidates = extractCleanSongSearchCandidates(
+    'كلام فرسان | نسخة صوتية ويجز و محمد منير 🎙️ بدون موسيقى',
+    '𝕄𝕒𝕙𝕞𝕠𝕦𝕕 𝔼𝕝 𝔸𝕓𝕐𝕒𝔻 𝕊𝕋𝕌𝔻𝕀𝕆'
+  );
+  assert.ok(wegzCandidates.length >= 1);
+  assert.ok(!wegzCandidates.join(' ').toLowerCase().includes('studio'));
 });
