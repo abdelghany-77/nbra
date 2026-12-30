@@ -587,10 +587,11 @@ export const StudioPlayerPanel: React.FC<StudioPlayerPanelProps> = ({
     <div
       className={`flex flex-col ${
         isMobileSheet
-          ? 'h-full overflow-y-auto bg-[var(--nb-canvas)] px-5 pt-4 pb-8'
+          ? 'h-full overflow-y-auto bg-[var(--nb-canvas)] px-5 pt-safe pb-safe'
           : 'rounded-2xl border border-[var(--nb-border)] bg-[var(--nb-surface)] p-5'
       }`}
     >
+      <div className={isMobileSheet ? 'pt-3 pb-8 flex flex-col flex-1' : 'contents'}>
       {/* Top Pro Console Strip */}
       <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--nb-border)]">
         <div className="min-w-0 flex items-center gap-1.5 text-xs text-[var(--nb-ink-muted)]">
@@ -1212,6 +1213,7 @@ export const StudioPlayerPanel: React.FC<StudioPlayerPanelProps> = ({
             {Math.round(volume * 100)}%
           </span>
         </div>
+      </div>
       </div>
     </div>
   );

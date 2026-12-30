@@ -5,6 +5,7 @@ import type {
   StorageEnvironmentInfo,
   UserPlaylist,
   VocalPurityLevel,
+  VocalTrack,
 } from '../types/audio';
 import { sanitizeFilename } from '../utils/vocalFilter';
 
@@ -16,6 +17,7 @@ const STORE_RECORDS = 'download_records';
 const LS_FAVORITES = 'sada_safi_favorites_v1';
 const LS_PLAYLISTS = 'sada_safi_playlists_v1';
 const LS_CUSTOM_BLOCKED = 'sada_safi_custom_blocked_v1';
+const LS_TRACK_META = 'sada_safi_track_meta_v1';
 
 const CAPACITOR_ROOT_DIR = 'Nabra';
 
@@ -453,5 +455,27 @@ export function saveCustomBlockedTerms(terms: string[]): void {
     localStorage.setItem(LS_CUSTOM_BLOCKED, JSON.stringify(terms));
   } catch {
     // ignore
+  }
+}
+
+export function loadSavedTracksMeta(): Record<string, VocalTrack> {
+  try {
+    const raw = localStorage.getItem(LS_TRACK_META);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, VocalTrack>;
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore corrupted cache
+  }
+  return {};
+}
+
+export function saveTracksMeta(map: Record<string, VocalTrack>): void {
+  try {
+    const entries = Object.entries(map).slice(-150);
+    localStorage.setItem(LS_TRACK_META, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // ignore quota errors
   }
 }

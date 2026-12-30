@@ -135,7 +135,11 @@ input[type="range"].studio-slider:focus-visible {
   border-radius: 9999px;
 }
 
-/* Safe area padding for Capacitor Android / iOS bottom bars */
+/* Safe area padding for Capacitor Android / iOS status and gesture bars */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }

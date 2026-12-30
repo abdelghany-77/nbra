@@ -1,18 +1,20 @@
-import React, { useState } from 'react';
-import { Check, Download, ShieldCheck, X } from 'lucide-react';
-import type { AppLanguage, DownloadFormat, VocalTrack } from '../types/audio';
+import React, { useEffect, useState } from 'react';
+import { Check, Download, ListPlus, ShieldCheck, X } from 'lucide-react';
+import type { AppLanguage, DownloadFormat, UserPlaylist, VocalTrack } from '../types/audio';
 import { estimateDownloadSize, formatDuration, formatFileSize } from '../utils/vocalFilter';
 import { COPY, getPurityLabel } from '../utils/i18n';
 
 interface DownloadSheetProps {
   track: VocalTrack | null;
   lang: AppLanguage;
+  playlists?: UserPlaylist[];
   onClose: () => void;
   onConfirm: (
     track: VocalTrack,
     format: DownloadFormat,
     autoPlayAfterSave: boolean,
-    alsoExportFile: boolean
+    alsoExportFile: boolean,
+    targetPlaylistId?: string | null
   ) => void;
 }
 
@@ -49,12 +51,18 @@ const FORMAT_OPTIONS: Array<{
 export const DownloadSheet: React.FC<DownloadSheetProps> = ({
   track,
   lang,
+  playlists = [],
   onClose,
   onConfirm,
 }) => {
   const [selectedFormat, setSelectedFormat] = useState<DownloadFormat>('mp3-320');
   const [autoPlayAfterSave, setAutoPlayAfterSave] = useState(true);
   const [alsoExportFile, setAlsoExportFile] = useState(false);
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string>('');
+
+  useEffect(() => {
+    setSelectedPlaylistId('');
+  }, [track?.id]);
 
   if (!track) return null;
 
@@ -69,7 +77,7 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
       aria-modal="true"
       aria-labelledby="download-sheet-title"
     >
-      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[var(--nb-surface)] border border-[var(--nb-border-strong)] p-5 sm:p-6 shadow-2xl">
+      <div className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-[var(--nb-surface)] border border-[var(--nb-border-strong)] p-5 sm:p-6 pb-safe shadow-2xl">
         {/* Mobile grab handle */}
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[var(--nb-border-strong)] sm:hidden" />
 
@@ -101,12 +109,12 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
           <span>
             {getPurityLabel(track.purity, lang)} · {formatDuration(track.durationSec)} ·{' '}
             {lang === 'ar'
-              ? 'حفظ على الهاتف للتشغيل داخل التطبيق أوفلاين'
-              : 'Saved to phone for offline in-app playback'}
+              ? 'يُحفظ في التحميلات ومكتبتي أوفلاين'
+              : 'Saved to Downloads & My Library offline'}
           </span>
         </div>
 
-        <p className="mt-5 mb-2.5 text-xs font-medium text-[var(--nb-ink-muted)]">
+        <p className="mt-4 mb-2.5 text-xs font-medium text-[var(--nb-ink-muted)]">
           {t.chooseQuality}
         </p>
 
@@ -152,6 +160,40 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
           })}
         </div>
 
+        {/* Optional: Add directly into a user playlist when saving */}
+        {playlists.length > 0 && (
+          <div className="mt-4">
+            <label
+              htmlFor="download-playlist-select"
+              className="flex items-center gap-1.5 text-xs font-medium text-[var(--nb-ink-muted)] mb-1.5"
+            >
+              <ListPlus className="h-3.5 w-3.5 text-[var(--nb-accent-text)]" />
+              <span>
+                {lang === 'ar'
+                  ? 'إضافة تلقائياً إلى قائمة تشغيل (اختياري)'
+                  : 'Also add to a playlist (optional)'}
+              </span>
+            </label>
+            <select
+              id="download-playlist-select"
+              value={selectedPlaylistId}
+              onChange={(e) => setSelectedPlaylistId(e.target.value)}
+              className="h-10 w-full rounded-xl border border-[var(--nb-border-strong)] bg-[var(--nb-canvas)] px-3 text-xs font-medium text-[var(--nb-ink)] focus:border-[var(--nb-accent)] focus:outline-none"
+            >
+              <option value="">
+                {lang === 'ar'
+                  ? 'التحميلات ومكتبتي فقط (تلقائي)'
+                  : 'Downloads & My Library only (automatic)'}
+              </option>
+              {playlists.map((pl) => (
+                <option key={pl.id} value={pl.id}>
+                  {pl.name} ({pl.trackIds.length})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <div className="mt-4 space-y-1.5">
           <label className="flex cursor-pointer items-center gap-3 rounded-xl px-1 py-1.5 text-xs text-[var(--nb-ink)] font-medium">
             <input
@@ -182,7 +224,7 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
           </label>
         </div>
 
-        <div className="mt-5 flex items-center gap-3">
+        <div className="mt-5 pb-2 sm:pb-0 flex items-center gap-3">
           <button
             type="button"
             onClick={onClose}
@@ -192,7 +234,15 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onConfirm(track, selectedFormat, autoPlayAfterSave, alsoExportFile)}
+            onClick={() =>
+              onConfirm(
+                track,
+                selectedFormat,
+                autoPlayAfterSave,
+                alsoExportFile,
+                selectedPlaylistId || null
+              )
+            }
             className="flex-[1.6] h-12 flex items-center justify-center gap-2 rounded-xl bg-[var(--nb-accent)] hover:bg-[var(--nb-accent-hover)] text-white text-sm font-semibold transition-colors whitespace-nowrap"
           >
             <Download className="h-4 w-4" />

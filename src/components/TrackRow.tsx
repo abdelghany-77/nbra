@@ -138,25 +138,25 @@ export const TrackRow: React.FC<TrackRowProps> = ({
 
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-[var(--nb-ink-muted)]">
           <span className="truncate min-w-0">{displayArtist}</span>
-          <span aria-hidden="true" className="shrink-0">·</span>
+          <span aria-hidden="true" className="shrink-0 sm:hidden">·</span>
           <span className="shrink-0 font-mono tabular-nums sm:hidden">{formatDuration(track.durationSec)}</span>
         </div>
-        <div className="mt-1 flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11px]">
-          <span className="shrink-0 rounded-full bg-[var(--nb-accent-soft)] px-2 py-0.5 font-medium text-[var(--nb-accent-text)]">{purityText}</span>
+        <div className="mt-1 flex min-w-0 items-center gap-1 sm:gap-1.5 overflow-hidden whitespace-nowrap text-[10px] sm:text-[11px]">
+          <span className="shrink-0 rounded-full bg-[var(--nb-accent-soft)] px-1.5 sm:px-2 py-0.5 font-medium text-[var(--nb-accent-text)]">{purityText}</span>
           {track.source === 'youtube' && (
-            <span className="truncate rounded-full bg-[var(--nb-surface-muted)] px-2 py-0.5 text-[var(--nb-ink-muted)]">
-              {lang === 'ar' ? 'يوتيوب صافي' : 'YouTube Vocal'}
+            <span className="shrink-0 rounded-full bg-[var(--nb-surface-muted)] px-1.5 sm:px-2 py-0.5 text-[var(--nb-ink-muted)]">
+              {lang === 'ar' ? 'يوتيوب' : 'YouTube'}
             </span>
           )}
           {track.source === 'soundcloud' && (
-            <span className="truncate rounded-full bg-[var(--nb-brass-soft)] px-2 py-0.5 font-medium text-[var(--nb-brass)]">
-              {lang === 'ar' ? 'تحميل مباشر' : 'Direct Audio'}
+            <span className="shrink-0 rounded-full bg-[var(--nb-brass-soft)] px-1.5 sm:px-2 py-0.5 font-medium text-[var(--nb-brass)]">
+              {lang === 'ar' ? 'تحميل مباشر' : 'Direct'}
             </span>
           )}
           {downloadedSizeBytes ? (
             <>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{formatFileSize(downloadedSizeBytes)}</span>
+              <span className="hidden sm:inline" aria-hidden="true">·</span>
+              <span className="hidden sm:inline font-mono tabular-nums">{formatFileSize(downloadedSizeBytes)}</span>
             </>
           ) : (
             <>
@@ -186,7 +186,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
         {formatDuration(track.durationSec)}
       </span>
 
-      {/* Action Controls (44px accessible hit targets) */}
+      {/* Action Controls (accessible hit targets on mobile & desktop) */}
       <div className="flex items-center -me-1 sm:me-0 shrink-0">
         <button
           type="button"
@@ -196,7 +196,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
               ? `${lang === 'ar' ? 'إزالة من المفضلة' : 'Remove favorite'} ${displayTitle}`
               : `${lang === 'ar' ? 'إضافة للمفضلة' : 'Favorite'} ${displayTitle}`
           }
-          className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] ${
+          className={`flex h-8 w-8 sm:h-11 sm:w-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] ${
             isFavorite
               ? 'text-[var(--nb-accent-text)]'
               : 'text-[var(--nb-ink-subtle)] hover:text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)]'
@@ -210,7 +210,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             type="button"
             onClick={() => onAddToPlaylist(track)}
             aria-label={`${lang === 'ar' ? 'إضافة لقائمة تشغيل' : 'Add to playlist'} ${displayTitle}`}
-            className="hidden sm:flex h-11 w-11 items-center justify-center rounded-xl text-[var(--nb-ink-subtle)] hover:text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)]"
+            className="flex h-8 w-8 sm:h-11 sm:w-11 items-center justify-center rounded-xl text-[var(--nb-ink-subtle)] hover:text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)]"
           >
             <ListPlus className="h-4 w-4" />
           </button>
@@ -222,7 +222,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             onClick={() => onExportDisk(track.id)}
             aria-label={`${lang === 'ar' ? 'حفظ كملف على الجهاز' : 'Export audio file'} ${displayTitle}`}
             title={lang === 'ar' ? 'حفظ كملف على الجهاز' : 'Export audio file'}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--nb-accent-text)] hover:bg-[var(--nb-accent-soft)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)]"
+            className="flex h-8 w-8 sm:h-11 sm:w-11 items-center justify-center rounded-xl text-[var(--nb-accent-text)] hover:bg-[var(--nb-accent-soft)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)]"
           >
             <HardDriveDownload className="h-4 w-4" />
           </button>
@@ -233,7 +233,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             type="button"
             onClick={() => onDeleteDownload(track.id)}
             aria-label={`${lang === 'ar' ? 'حذف النسخة المحلية' : 'Delete local download'} ${displayTitle}`}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--nb-ink-subtle)] hover:text-red-500 hover:bg-red-500/10 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)]"
+            className="flex h-8 w-8 sm:h-11 sm:w-11 items-center justify-center rounded-xl text-[var(--nb-ink-subtle)] hover:text-red-500 hover:bg-red-500/10 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)]"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -247,7 +247,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                 ? `${lang === 'ar' ? 'محمل محلياً — إعادة التحميل' : 'Saved locally — download again'} ${displayTitle}`
                 : `${lang === 'ar' ? 'تحميل محلي' : 'Download locally'} ${displayTitle}`
             }
-            className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] ${
+            className={`flex h-8 w-8 sm:h-11 sm:w-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] ${
               isDownloaded
                 ? 'text-[var(--nb-accent-text)] hover:bg-[var(--nb-accent-soft)]'
                 : 'text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)] hover:bg-[var(--nb-surface-muted)]'

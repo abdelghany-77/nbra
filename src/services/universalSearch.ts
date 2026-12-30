@@ -217,7 +217,7 @@ async function searchYouTubeNativeInnertube(
             ? 'acapella'
             : 'nasheed',
         source: 'youtube',
-        coverUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        coverUrl: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
         youtubeVideoId: videoId,
         bitrateKbps: 256,
         language: isArabic ? 'ar' : 'en',

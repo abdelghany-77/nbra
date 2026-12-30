@@ -1241,27 +1241,33 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
 };
 
 /* ============================================================================
- * 4. LIBRARY VIEW — Favorites, Custom Playlists & Device Audio
+ * 4. LIBRARY VIEW — Saved Downloads, Custom Playlists & Favorites
  * ==========================================================================*/
 interface LibraryViewProps extends SharedTrackHandlers {
   allTracksMap: Map<string, VocalTrack>;
+  downloads: DownloadedTrackRecord[];
   localImports: DownloadedTrackRecord[];
   playlists: UserPlaylist[];
   onCreatePlaylist: (name: string) => void;
   onDeletePlaylist: (playlistId: string) => void;
   onTriggerLocalImport: () => void;
   onOpenSettings: () => void;
+  onExportDisk: (trackId: string) => void;
   onDeleteDownload: (trackId: string) => void;
 }
 
+const AUTO_DOWNLOADS_PLAYLIST_ID = '__auto_downloads__';
+
 export const LibraryView: React.FC<LibraryViewProps> = ({
   allTracksMap,
+  downloads,
   localImports,
   playlists,
   onCreatePlaylist,
   onDeletePlaylist,
   onTriggerLocalImport,
   onOpenSettings,
+  onExportDisk,
   onDeleteDownload,
   lang,
   currentTrackId,
@@ -1275,7 +1281,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onAddToPlaylist,
 }) => {
   const t = COPY[lang];
-  const [subTab, setSubTab] = useState<'favorites' | 'playlists' | 'local'>('favorites');
+  const [subTab, setSubTab] = useState<'saved' | 'playlists' | 'favorites'>('saved');
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [playlistError, setPlaylistError] = useState<string | null>(null);
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
@@ -1283,6 +1289,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const favoriteTracks = Array.from(favorites)
     .map((id) => allTracksMap.get(id))
     .filter((tr): tr is VocalTrack => Boolean(tr));
+
+  const savedTracksList = useMemo(() => downloads.map((d) => d.track), [downloads]);
 
   const handleCreatePlaylist = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1300,9 +1308,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     setNewPlaylistName('');
   };
 
-  const activePlaylist = playlists.find((p) => p.id === selectedPlaylistId) ?? playlists[0] ?? null;
-  const activePlaylistTracks = activePlaylist
-    ? activePlaylist.trackIds
+  const isAutoDownloadsSelected =
+    selectedPlaylistId === AUTO_DOWNLOADS_PLAYLIST_ID ||
+    (selectedPlaylistId === null && downloads.length > 0 && playlists.length === 0);
+
+  const activeCustomPlaylist = isAutoDownloadsSelected
+    ? null
+    : playlists.find((p) => p.id === selectedPlaylistId) ?? playlists[0] ?? null;
+
+  const activePlaylistTitle = isAutoDownloadsSelected
+    ? lang === 'ar'
+      ? 'التحميلات المحفوظة (تلقائي)'
+      : 'Saved Downloads (Auto)'
+    : activeCustomPlaylist?.name ?? '';
+
+  const activePlaylistTracks = isAutoDownloadsSelected
+    ? savedTracksList
+    : activeCustomPlaylist
+    ? activeCustomPlaylist.trackIds
         .map((id) => allTracksMap.get(id))
         .filter((tr): tr is VocalTrack => Boolean(tr))
     : [];
@@ -1316,8 +1339,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </h1>
           <p className="mt-1 text-sm text-[var(--nb-ink-muted)]">
             {lang === 'ar'
-              ? 'إدارة قوائم التشغيل، المفضلة، وملفاتك الصوتية المستوردة من الجهاز.'
-              : 'Manage favorites, custom playlists, and audio files imported from your device.'}
+              ? 'جميع مقاطعك المحملة، قوائم التشغيل، المفضلة، وملفات جهازك في مكان واحد.'
+              : 'All your downloaded vocals, custom playlists, favorites, and device files in one place.'}
           </p>
         </div>
         <button
@@ -1337,9 +1360,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       >
         {(
           [
-            { id: 'favorites', label: `${t.favoritesTab} (${favoriteTracks.length})` },
-            { id: 'playlists', label: `${t.playlistsTab} (${playlists.length})` },
-            { id: 'local', label: `${t.localFilesTab} (${localImports.length})` },
+            {
+              id: 'saved',
+              label: `${lang === 'ar' ? 'المحفوظات' : 'Saved'} (${downloads.length})`,
+            },
+            {
+              id: 'playlists',
+              label: `${t.playlistsTab} (${playlists.length + 1})`,
+            },
+            {
+              id: 'favorites',
+              label: `${t.favoritesTab} (${favoriteTracks.length})`,
+            },
           ] as const
         ).map((tab) => (
           <button
@@ -1348,7 +1380,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             role="tab"
             aria-selected={subTab === tab.id}
             onClick={() => setSubTab(tab.id)}
-            className={`h-10 px-4 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`h-10 px-3 sm:px-4 rounded-lg text-xs font-medium whitespace-nowrap truncate transition-colors ${
               subTab === tab.id
                 ? 'bg-[var(--nb-surface)] text-[var(--nb-ink)] shadow-xs font-semibold'
                 : 'text-[var(--nb-ink-muted)] hover:text-[var(--nb-ink)]'
@@ -1359,37 +1391,83 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         ))}
       </div>
 
-      {/* Sub-tab: Favorites */}
-      {subTab === 'favorites' && (
-        <div className="divide-y divide-[var(--nb-border)] rounded-2xl border border-[var(--nb-border)] bg-[var(--nb-surface)] overflow-hidden">
-          {favoriteTracks.length > 0 ? (
-            favoriteTracks.map((track, idx) => (
-              <TrackRow
-                key={track.id}
-                track={track}
-                index={idx}
-                lang={lang}
-                isCurrent={currentTrackId === track.id}
-                isPlaying={isPlaying}
-                isFavorite={favorites.has(track.id)}
-                isDownloaded={downloadedIds.has(track.id)}
-                downloadJob={activeJobs[track.id]}
-                onPlayToggle={(tr) => onPlayToggle(tr, favoriteTracks)}
-                onRequestDownload={onRequestDownload}
-                onToggleFavorite={onToggleFavorite}
-                onAddToPlaylist={onAddToPlaylist}
-              />
-            ))
-          ) : (
-            <div className="py-14 text-center">
-              <Heart className="mx-auto h-8 w-8 text-[var(--nb-ink-subtle)]" />
-              <p className="mt-3 text-sm text-[var(--nb-ink-muted)]">{t.noFavorites}</p>
+      {/* Sub-tab: All Saved Downloads & Local Device Audio */}
+      {subTab === 'saved' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[var(--nb-border)] bg-[var(--nb-surface)] p-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <FolderOpen className="h-5 w-5 text-[var(--nb-accent-text)] shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[var(--nb-ink)]">
+                  {lang === 'ar'
+                    ? `محفوظاتك على الجهاز (${downloads.length})`
+                    : `Saved on Your Device (${downloads.length})`}
+                </p>
+                <p className="text-xs text-[var(--nb-ink-muted)]">
+                  {lang === 'ar'
+                    ? `تضم تلقائياً كل ما تحمله من التطبيق بالإضافة إلى ${localImports.length} ملف مستورد`
+                    : `Automatically includes every downloaded track plus ${localImports.length} imported files`}
+                </p>
+              </div>
             </div>
-          )}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {savedTracksList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onPlayToggle(savedTracksList[0], savedTracksList)}
+                  className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--nb-accent)] hover:bg-[var(--nb-accent-hover)] text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <span>{lang === 'ar' ? 'تشغيل الكل' : 'Play All'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onTriggerLocalImport}
+                className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--nb-border-strong)] bg-[var(--nb-surface-muted)] hover:bg-[var(--nb-surface-hover)] text-[var(--nb-ink)] text-xs font-semibold whitespace-nowrap transition-colors"
+              >
+                <Upload className="h-4 w-4 text-[var(--nb-accent-text)]" />
+                <span>{t.importLocal}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="divide-y divide-[var(--nb-border)] rounded-2xl border border-[var(--nb-border)] bg-[var(--nb-surface)] overflow-hidden">
+            {downloads.length > 0 ? (
+              downloads.map((rec, idx) => (
+                <TrackRow
+                  key={rec.id}
+                  track={rec.track}
+                  index={idx}
+                  lang={lang}
+                  isCurrent={currentTrackId === rec.track.id}
+                  isPlaying={isPlaying}
+                  isFavorite={favorites.has(rec.track.id)}
+                  isDownloaded={true}
+                  downloadedSizeBytes={rec.sizeBytes}
+                  onPlayToggle={(tr) => onPlayToggle(tr, savedTracksList)}
+                  onRequestDownload={onRequestDownload}
+                  onToggleFavorite={onToggleFavorite}
+                  onAddToPlaylist={onAddToPlaylist}
+                  onExportDisk={onExportDisk}
+                  onDeleteDownload={onDeleteDownload}
+                />
+              ))
+            ) : (
+              <div className="py-12 px-6 text-center">
+                <Download className="mx-auto h-8 w-8 text-[var(--nb-ink-subtle)]" />
+                <p className="mt-3 text-sm text-[var(--nb-ink-muted)]">
+                  {lang === 'ar'
+                    ? 'أي مقطع تقوم بتحميله أو استيراده سيظهر هنا تلقائياً للتشغيل بدون إنترنت.'
+                    : 'Any track you download or import will automatically appear here for offline playback.'}
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Sub-tab: Playlists */}
+      {/* Sub-tab: Playlists (includes automatic Saved Downloads smart playlist) */}
       {subTab === 'playlists' && (
         <div className="space-y-5">
           <form onSubmit={handleCreatePlaylist} className="flex flex-col sm:flex-row gap-2.5">
@@ -1422,8 +1500,38 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </form>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Automatic Smart Playlist: All Offline Downloads */}
+            <div
+              className={`flex items-center justify-between gap-3 rounded-2xl border p-4 transition-colors ${
+                isAutoDownloadsSelected
+                  ? 'border-[var(--nb-accent)] bg-[var(--nb-accent-soft)]'
+                  : 'border-[var(--nb-border)] bg-[var(--nb-surface)] hover:border-[var(--nb-border-strong)]'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedPlaylistId(AUTO_DOWNLOADS_PLAYLIST_ID)}
+                className="flex items-center gap-3 min-w-0 flex-1 text-start"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--nb-accent-soft)] text-[var(--nb-accent-text)]">
+                  <Download className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-display text-sm font-semibold text-[var(--nb-ink)]">
+                    {lang === 'ar' ? 'التحميلات المحفوظة' : 'Saved Downloads'}
+                  </p>
+                  <p className="text-xs text-[var(--nb-ink-muted)] font-mono tabular-nums">
+                    {downloads.length}{' '}
+                    <span className="font-sans">
+                      {lang === 'ar' ? 'مقطع · تلقائية' : 'tracks · auto'}
+                    </span>
+                  </p>
+                </div>
+              </button>
+            </div>
+
             {playlists.map((pl) => {
-              const selected = activePlaylist?.id === pl.id;
+              const selected = !isAutoDownloadsSelected && activeCustomPlaylist?.id === pl.id;
               return (
                 <div
                   key={pl.id}
@@ -1464,16 +1572,28 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             })}
           </div>
 
-          {activePlaylist && (
+          {(isAutoDownloadsSelected || activeCustomPlaylist) && (
             <div className="divide-y divide-[var(--nb-border)] rounded-2xl border border-[var(--nb-border)] bg-[var(--nb-surface)] overflow-hidden">
-              <div className="px-4 py-3 flex items-center justify-between bg-[var(--nb-surface-muted)]/40">
-                <span className="font-display text-sm font-semibold text-[var(--nb-ink)]">
-                  {activePlaylist.name}
-                </span>
-                <span className="text-xs text-[var(--nb-ink-muted)] font-mono tabular-nums">
-                  {activePlaylistTracks.length}{' '}
-                  <span className="font-sans">{lang === 'ar' ? 'مقطع' : 'tracks'}</span>
-                </span>
+              <div className="px-4 py-3 flex items-center justify-between gap-2 bg-[var(--nb-surface-muted)]/40">
+                <div className="min-w-0">
+                  <span className="font-display text-sm font-semibold text-[var(--nb-ink)] truncate block">
+                    {activePlaylistTitle}
+                  </span>
+                  <span className="text-xs text-[var(--nb-ink-muted)] font-mono tabular-nums">
+                    {activePlaylistTracks.length}{' '}
+                    <span className="font-sans">{lang === 'ar' ? 'مقطع' : 'tracks'}</span>
+                  </span>
+                </div>
+                {activePlaylistTracks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onPlayToggle(activePlaylistTracks[0], activePlaylistTracks)}
+                    className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--nb-accent)] hover:bg-[var(--nb-accent-hover)] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span>{lang === 'ar' ? 'تشغيل القائمة' : 'Play Playlist'}</span>
+                  </button>
+                )}
               </div>
               {activePlaylistTracks.length > 0 ? (
                 activePlaylistTracks.map((track, idx) => (
@@ -1494,8 +1614,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   />
                 ))
               ) : (
-                <p className="py-10 text-center text-xs text-[var(--nb-ink-muted)]">
-                  {lang === 'ar'
+                <p className="py-10 px-4 text-center text-xs text-[var(--nb-ink-muted)]">
+                  {isAutoDownloadsSelected
+                    ? lang === 'ar'
+                      ? 'لا توجد تحميلات بعد — اضغط على أيقونة التحميل بجانب أي مقطع لحفظه هنا.'
+                      : 'No downloads yet — tap the download icon on any track to save it here.'
+                    : lang === 'ar'
                     ? 'القائمة فارغة — اضغط على زر الإضافة لقائمة تشغيل بجانب أي مقطع.'
                     : 'This playlist is empty — tap Add to Playlist on any track.'}
                 </p>
@@ -1505,48 +1629,31 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       )}
 
-      {/* Sub-tab: Local Device Audio Imports */}
-      {subTab === 'local' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-[var(--nb-border)] bg-[var(--nb-surface)] p-4">
-            <div className="flex items-center gap-3">
-              <FolderOpen className="h-5 w-5 text-[var(--nb-accent-text)] shrink-0" />
-              <p className="text-sm text-[var(--nb-ink-muted)]">{t.noLocalFiles}</p>
-            </div>
-            <button
-              type="button"
-              onClick={onTriggerLocalImport}
-              className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--nb-accent)] hover:bg-[var(--nb-accent-hover)] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
-            >
-              <Upload className="h-4 w-4" />
-              <span>{t.importLocal}</span>
-            </button>
-          </div>
-
-          {localImports.length > 0 && (
-            <div className="divide-y divide-[var(--nb-border)] rounded-2xl border border-[var(--nb-border)] bg-[var(--nb-surface)] overflow-hidden">
-              {localImports.map((rec, idx) => (
-                <TrackRow
-                  key={rec.id}
-                  track={rec.track}
-                  index={idx}
-                  lang={lang}
-                  isCurrent={currentTrackId === rec.track.id}
-                  isPlaying={isPlaying}
-                  isFavorite={favorites.has(rec.track.id)}
-                  isDownloaded={true}
-                  downloadedSizeBytes={rec.sizeBytes}
-                  onPlayToggle={(tr) =>
-                    onPlayToggle(
-                      tr,
-                      localImports.map((l) => l.track)
-                    )
-                  }
-                  onRequestDownload={onRequestDownload}
-                  onToggleFavorite={onToggleFavorite}
-                  onDeleteDownload={onDeleteDownload}
-                />
-              ))}
+      {/* Sub-tab: Favorites */}
+      {subTab === 'favorites' && (
+        <div className="divide-y divide-[var(--nb-border)] rounded-2xl border border-[var(--nb-border)] bg-[var(--nb-surface)] overflow-hidden">
+          {favoriteTracks.length > 0 ? (
+            favoriteTracks.map((track, idx) => (
+              <TrackRow
+                key={track.id}
+                track={track}
+                index={idx}
+                lang={lang}
+                isCurrent={currentTrackId === track.id}
+                isPlaying={isPlaying}
+                isFavorite={favorites.has(track.id)}
+                isDownloaded={downloadedIds.has(track.id)}
+                downloadJob={activeJobs[track.id]}
+                onPlayToggle={(tr) => onPlayToggle(tr, favoriteTracks)}
+                onRequestDownload={onRequestDownload}
+                onToggleFavorite={onToggleFavorite}
+                onAddToPlaylist={onAddToPlaylist}
+              />
+            ))
+          ) : (
+            <div className="py-14 text-center">
+              <Heart className="mx-auto h-8 w-8 text-[var(--nb-ink-subtle)]" />
+              <p className="mt-3 text-sm text-[var(--nb-ink-muted)]">{t.noFavorites}</p>
             </div>
           )}
         </div>

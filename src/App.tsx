@@ -46,11 +46,13 @@ import {
   loadCustomBlockedTerms,
   loadFavorites,
   loadPlaylists,
+  loadSavedTracksMeta,
   requestNativeStoragePermission,
   saveCustomBlockedTerms,
   saveFavorites,
   saveOfflineTrack,
   savePlaylists,
+  saveTracksMeta,
 } from './services/localStorageDb';
 import { downloadYouTubeAudioOnNativePhone } from './services/nativeCapacitorDownloader';
 import {
@@ -123,6 +125,9 @@ export default function App() {
   const [downloadModalTrack, setDownloadModalTrack] = useState<VocalTrack | null>(null);
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set(loadFavorites()));
   const [playlists, setPlaylists] = useState<UserPlaylist[]>(() => loadPlaylists());
+  const [savedTracksMeta, setSavedTracksMeta] = useState<Record<string, VocalTrack>>(() =>
+    loadSavedTracksMeta()
+  );
   const [playlistPickerTrack, setPlaylistPickerTrack] = useState<VocalTrack | null>(null);
 
   // Player & Equalizer State (Dual-Engine: HTML5 Web Audio + Hidden YouTube Audio Bridge)
@@ -130,6 +135,7 @@ export default function App() {
   const ytBridgeRef = useRef<YouTubeAudioBridge | null>(null);
   const activeEngineRef = useRef<'html5' | 'youtube'>('html5');
   const playbackReqIdRef = useRef(0);
+  const searchReqIdRef = useRef(0);
   const handleTrackEndedRef = useRef<() => void>(() => {});
   const handleYtFallbackRef = useRef<(code: number) => void>(() => {});
   const loopRef = useRef<{ a: number | null; b: number | null }>({ a: null, b: null });
@@ -202,6 +208,17 @@ export default function App() {
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
+  }, []);
+
+  const rememberTrackMeta = useCallback((track: VocalTrack) => {
+    setSavedTracksMeta((prev) => {
+      if (prev[track.id]?.title === track.title && prev[track.id]?.coverUrl === track.coverUrl) {
+        return prev;
+      }
+      const next = { ...prev, [track.id]: track };
+      saveTracksMeta(next);
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -553,16 +570,13 @@ export default function App() {
 
       void (async () => {
         try {
-          const matchRes = await fetch(
-            `/api/find-download?q=${encodeURIComponent(`${tr.title} ${tr.artist}`)}`
-          );
-          if (playbackReqIdRef.current !== reqId) return;
-          if (matchRes.ok) {
-            const data = (await matchRes.json()) as { soundcloudTrackId?: string | null };
-            if (data.soundcloudTrackId && engineRef.current) {
+          if (isCapacitorNative()) {
+            const nativeYt = await downloadYouTubeAudioOnNativePhone(tr.youtubeVideoId!);
+            if (playbackReqIdRef.current !== reqId) return;
+            if (nativeYt && engineRef.current) {
               activeEngineRef.current = 'html5';
-              const scUrl = `/api/sc-audio/${encodeURIComponent(data.soundcloudTrackId)}`;
-              await engineRef.current.loadSource(scUrl, false);
+              const objUrl = URL.createObjectURL(nativeYt.blob);
+              await engineRef.current.loadSource(objUrl, true);
               if (playbackReqIdRef.current !== reqId) return;
               engineRef.current.setPlaybackRate(playbackRate);
               engineRef.current.setEqEnabled(eqEnabled);
@@ -573,10 +587,37 @@ export default function App() {
               setPlaybackError(null);
               showToast(
                 lang === 'ar'
-                  ? 'تم التبديل تلقائياً إلى بث صوتي مباشر عالي الجودة'
-                  : 'Switched automatically to a direct vocal stream'
+                  ? 'تم التشغيل عبر البث الصوتي المباشر للجهاز'
+                  : 'Playing via direct native vocal audio stream'
               );
               return;
+            }
+          } else {
+            const matchRes = await fetch(
+              `/api/find-download?q=${encodeURIComponent(`${tr.title} ${tr.artist}`)}`
+            );
+            if (playbackReqIdRef.current !== reqId) return;
+            if (matchRes.ok) {
+              const data = (await matchRes.json()) as { soundcloudTrackId?: string | null };
+              if (data.soundcloudTrackId && engineRef.current) {
+                activeEngineRef.current = 'html5';
+                const scUrl = `/api/sc-audio/${encodeURIComponent(data.soundcloudTrackId)}`;
+                await engineRef.current.loadSource(scUrl, false);
+                if (playbackReqIdRef.current !== reqId) return;
+                engineRef.current.setPlaybackRate(playbackRate);
+                engineRef.current.setEqEnabled(eqEnabled);
+                engineRef.current.setCompressorEnabled(compressorEnabled);
+                engineRef.current.setPreampDb(preampDb);
+                engineRef.current.applyEqualizerBands(eqBands);
+                await engineRef.current.play();
+                setPlaybackError(null);
+                showToast(
+                  lang === 'ar'
+                    ? 'تم التبديل تلقائياً إلى بث صوتي مباشر عالي الجودة'
+                    : 'Switched automatically to a direct vocal stream'
+                );
+                return;
+              }
             }
           }
         } catch {
@@ -814,6 +855,7 @@ export default function App() {
       const q = overrideQuery !== undefined ? overrideQuery : searchQuery;
       const p = overridePurity !== undefined ? overridePurity : searchPurity;
       const blocked = overrideBlocked !== undefined ? overrideBlocked : customBlockedTerms;
+      const reqId = ++searchReqIdRef.current;
       setSearchLoading(true);
       setSearchLoadingMore(false);
       setSearchError(null);
@@ -826,6 +868,7 @@ export default function App() {
           extraBlockedTerms: blocked,
           page: 1,
         });
+        if (searchReqIdRef.current !== reqId) return;
         setSearchResults(data.tracks);
         setBlockedTermsRemoved(data.blockedTermsRemoved);
         setCorrectedQuery(data.correctedQuery ?? null);
@@ -834,6 +877,7 @@ export default function App() {
         setSearchPage(data.page ?? 1);
         setSearchHasMore(Boolean(data.hasMore));
       } catch {
+        if (searchReqIdRef.current !== reqId) return;
         const sanitized = buildStrictVocalQuery(q, p, blocked);
         const offlineTracks = filterVocalTracks(VERIFIED_VOCAL_CATALOG, {
           query: sanitized.sanitizedQuery,
@@ -853,7 +897,9 @@ export default function App() {
             : 'Live universal search offline — showing verified local vocal library results.'
         );
       } finally {
-        setSearchLoading(false);
+        if (searchReqIdRef.current === reqId) {
+          setSearchLoading(false);
+        }
       }
     },
     [searchQuery, searchPurity, customBlockedTerms, lang]
@@ -946,7 +992,8 @@ export default function App() {
       track: VocalTrack,
       format: DownloadFormat,
       autoPlayAfterSave = true,
-      alsoExportFile = false
+      alsoExportFile = false,
+      targetPlaylistId?: string | null
     ) => {
       setDownloadModalTrack(null);
 
@@ -986,8 +1033,8 @@ export default function App() {
         let blob: Blob | null = null;
         let mimeType = format === 'wav-pure' ? 'audio/wav' : 'audio/mp4';
 
-        // 1. Direct real SoundCloud vocal-only audio download (.m4a / .mp3)
-        if (track.soundcloudTrackId) {
+        // 1. Direct real SoundCloud vocal-only audio download (.m4a / .mp3) on Web
+        if (track.soundcloudTrackId && !isCapacitorNative()) {
           try {
             updateJob({ progress: 38 });
             const res = await fetch(
@@ -1005,43 +1052,44 @@ export default function App() {
           }
         }
 
-        // 2. For YouTube results: first look for an exact-match vocal-only SoundCloud copy,
-        //    then on Android APK use native phone CapacitorHttp direct YouTube audio download.
+        // 2. For YouTube results:
+        //    - On Android APK: download directly via CapacitorHttp multi-client Innertube (skipping nonexistent /api/*)
+        //    - On Web: locate an exact-match vocal-only SoundCloud copy via /api/find-download
         if (!blob && track.youtubeVideoId) {
-          try {
-            updateJob({ progress: 30 });
-            const matchRes = await fetch(
-              `/api/find-download?q=${encodeURIComponent(`${track.title} ${track.artist}`)}`
-            );
-            if (matchRes.ok) {
-              const matchData = (await matchRes.json()) as {
-                soundcloudTrackId?: string | null;
-              };
-              const scId = matchData.soundcloudTrackId;
-              if (scId) {
-                updateJob({ progress: 52 });
-                const audioRes = await fetch(
-                  `/api/sc-audio/${encodeURIComponent(scId)}?download=1&filename=${encodeURIComponent(track.title)}`
-                );
-                if (audioRes.ok) {
-                  const fetched = await audioRes.blob();
-                  if (fetched.size > 10_000) {
-                    blob = fetched;
-                    mimeType = fetched.type || 'audio/mp4';
-                  }
-                }
-              }
-            }
-          } catch {
-            blob = null;
-          }
-
-          if (!blob && isCapacitorNative()) {
-            updateJob({ progress: 58 });
+          if (isCapacitorNative()) {
+            updateJob({ progress: 48 });
             const nativeYt = await downloadYouTubeAudioOnNativePhone(track.youtubeVideoId);
             if (nativeYt) {
               blob = nativeYt.blob;
               mimeType = nativeYt.mimeType;
+            }
+          } else {
+            try {
+              updateJob({ progress: 30 });
+              const matchRes = await fetch(
+                `/api/find-download?q=${encodeURIComponent(`${track.title} ${track.artist}`)}`
+              );
+              if (matchRes.ok) {
+                const matchData = (await matchRes.json()) as {
+                  soundcloudTrackId?: string | null;
+                };
+                const scId = matchData.soundcloudTrackId;
+                if (scId) {
+                  updateJob({ progress: 52 });
+                  const audioRes = await fetch(
+                    `/api/sc-audio/${encodeURIComponent(scId)}?download=1&filename=${encodeURIComponent(track.title)}`
+                  );
+                  if (audioRes.ok) {
+                    const fetched = await audioRes.blob();
+                    if (fetched.size > 10_000) {
+                      blob = fetched;
+                      mimeType = fetched.type || 'audio/mp4';
+                    }
+                  }
+                }
+              }
+            } catch {
+              blob = null;
             }
           }
 
@@ -1121,10 +1169,23 @@ export default function App() {
           blob
         );
 
+        rememberTrackMeta(track);
         setDownloads((prev) => [
           savedRecord,
           ...prev.filter((item) => item.id !== savedRecord.id),
         ]);
+
+        if (targetPlaylistId) {
+          setPlaylists((prev) => {
+            const next = prev.map((pl) => {
+              if (pl.id !== targetPlaylistId) return pl;
+              if (pl.trackIds.includes(track.id)) return pl;
+              return { ...pl, trackIds: [...pl.trackIds, track.id] };
+            });
+            savePlaylists(next);
+            return next;
+          });
+        }
 
         updateJob({ progress: 100, status: 'done' });
 
@@ -1139,11 +1200,11 @@ export default function App() {
         showToast(
           lang === 'ar'
             ? autoPlayAfterSave
-              ? `تم حفظ "${track.title}" على جهازك وجاري تشغيله أوفلاين داخل التطبيق`
-              : `تم حفظ "${track.title}" على جهازك ويعمل بدون إنترنت`
+              ? `تم حفظ "${track.title}" في التحميلات ومكتبتي وجاري تشغيله أوفلاين`
+              : `تم حفظ "${track.title}" في التحميلات ومكتبتي ويعمل بدون إنترنت`
             : autoPlayAfterSave
-            ? `Saved "${track.title}" to your device — now playing offline in-app`
-            : `Saved "${track.title}" locally for offline playback`
+            ? `Saved "${track.title}" to Downloads & Library — now playing offline`
+            : `Saved "${track.title}" to Downloads & Library for offline playback`
         );
 
         clearJobAfter(1200);
@@ -1155,7 +1216,7 @@ export default function App() {
         showToast(lang === 'ar' ? 'تعذر إكمال التحميل المحلي' : 'Could not complete download');
       }
     },
-    [lang, showToast, loadAndPlayTrack]
+    [lang, showToast, loadAndPlayTrack, rememberTrackMeta]
   );
 
   // Batch Save All Filtered Vocal Results into Local Device Storage
@@ -1274,6 +1335,8 @@ export default function App() {
   };
 
   const handleToggleFavorite = (trackId: string) => {
+    const knownTrack = allTracksMap.get(trackId);
+    if (knownTrack) rememberTrackMeta(knownTrack);
     setFavorites((prev) => {
       const next = new Set(prev);
       if (next.has(trackId)) next.delete(trackId);
@@ -1307,6 +1370,7 @@ export default function App() {
   };
 
   const handleAddTrackToPlaylist = (playlistId: string, track: VocalTrack) => {
+    rememberTrackMeta(track);
     setPlaylists((prev) => {
       const next = prev.map((pl) => {
         if (pl.id !== playlistId) return pl;
@@ -1375,11 +1439,12 @@ export default function App() {
 
   const allTracksMap = useMemo(() => {
     const map = new Map<string, VocalTrack>();
+    for (const tr of Object.values(savedTracksMeta)) map.set(tr.id, tr);
     for (const tr of VERIFIED_VOCAL_CATALOG) map.set(tr.id, tr);
     for (const tr of searchResults) map.set(tr.id, tr);
     for (const rec of downloads) map.set(rec.track.id, rec.track);
     return map;
-  }, [searchResults, downloads]);
+  }, [savedTracksMeta, searchResults, downloads]);
 
   const navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
     { id: 'discover', label: t.navDiscover, icon: <Compass className="h-5 w-5" /> },
@@ -1404,9 +1469,9 @@ export default function App() {
         className="hidden"
       />
 
-      {/* Top Navigation Bar — Strict 3-Zone Contract */}
-      <header className="sticky top-0 z-30 border-b border-[var(--nb-border)] bg-[var(--nb-canvas)]/92 backdrop-blur-md">
-        <div className="mx-auto flex h-13 md:h-16 max-w-[1380px] items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+      {/* Top Navigation Bar — Strict 3-Zone Contract with Safe-Area Status Bar Inset */}
+      <header className="sticky top-0 z-30 pt-safe border-b border-[var(--nb-border)] bg-[var(--nb-canvas)]/92 backdrop-blur-md">
+        <div className="mx-auto flex h-14 md:h-16 max-w-[1380px] items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
@@ -1571,12 +1636,14 @@ export default function App() {
             {activeTab === 'library' && (
               <LibraryView
                 allTracksMap={allTracksMap}
+                downloads={downloads}
                 localImports={localImports}
                 playlists={playlists}
                 onCreatePlaylist={handleCreatePlaylist}
                 onDeletePlaylist={handleDeletePlaylist}
                 onTriggerLocalImport={() => fileInputRef.current?.click()}
                 onOpenSettings={() => setSettingsOpen(true)}
+                onExportDisk={handleExportDisk}
                 onDeleteDownload={handleDeleteDownload}
                 lang={lang}
                 currentTrackId={currentTrack?.id ?? null}
@@ -1688,7 +1755,7 @@ export default function App() {
 
       {/* Mobile Docked Compact Now-Playing Bar (with hairline progress bar & quick next) */}
       {currentTrack && (isPlaying || hasStartedPlayback) && (
-        <div className="lg:hidden fixed bottom-[66px] inset-x-3 z-30">
+        <div className="lg:hidden fixed bottom-[calc(4.125rem+env(safe-area-inset-bottom,0px))] inset-x-3 z-30">
           <div className="overflow-hidden rounded-2xl border border-[var(--nb-border-strong)] bg-[var(--nb-surface)]/95 backdrop-blur-md shadow-lg">
             {/* Live Hairline Progress Strip */}
             <div className="h-0.5 w-full bg-[var(--nb-surface-muted)]" dir="ltr">
@@ -1774,12 +1841,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Fixed Bottom Navigation Bar (44px+ touch targets, <= 15% sticky cap) */}
+      {/* Mobile Fixed Bottom Navigation Bar (44px+ touch targets, safe-area aware) */}
       <nav
         aria-label={lang === 'ar' ? 'شريط التنقل السفلي' : 'Bottom navigation'}
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-15 pb-safe border-t border-[var(--nb-border)] bg-[var(--nb-canvas)]/95 backdrop-blur-md"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 pb-safe border-t border-[var(--nb-border)] bg-[var(--nb-canvas)]/95 backdrop-blur-md"
       >
-        <div className="grid h-full grid-cols-4 items-center">
+        <div className="grid h-15 grid-cols-4 items-center">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -1796,7 +1863,14 @@ export default function App() {
                 {active && (
                   <span className="absolute top-0 inset-x-5 h-0.5 bg-[var(--nb-accent)] rounded-b-full" />
                 )}
-                {item.icon}
+                <span className="relative inline-flex items-center justify-center">
+                  {item.icon}
+                  {item.id === 'downloads' && downloads.length > 0 && (
+                    <span className="absolute -top-1.5 -end-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--nb-accent)] text-[10px] font-mono font-bold tabular-nums leading-4 text-white text-center">
+                      {downloads.length}
+                    </span>
+                  )}
+                </span>
                 <span className="text-[10px] font-medium whitespace-nowrap">{item.label}</span>
               </button>
             );
@@ -1884,6 +1958,7 @@ export default function App() {
       <DownloadSheet
         track={downloadModalTrack}
         lang={lang}
+        playlists={playlists}
         onClose={() => setDownloadModalTrack(null)}
         onConfirm={handleConfirmDownload}
       />
@@ -1948,7 +2023,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 start-4 end-4 sm:end-auto sm:max-w-md z-50 rounded-xl bg-[var(--nb-ink)] text-[var(--nb-canvas)] border border-[var(--nb-border-strong)] px-4 py-3 text-xs font-medium shadow-xl"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 start-4 end-4 sm:end-auto sm:max-w-md z-50 rounded-xl bg-[var(--nb-ink)] text-[var(--nb-canvas)] border border-[var(--nb-border-strong)] px-4 py-3 text-xs font-medium shadow-xl"
         >
           {toastMessage}
         </div>
