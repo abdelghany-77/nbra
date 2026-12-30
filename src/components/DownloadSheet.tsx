@@ -27,23 +27,23 @@ const FORMAT_OPTIONS: Array<{
 }> = [
   {
     id: 'mp3-320',
-    titleAr: 'جودة استوديو عالية — 320 kbps',
-    titleEn: 'Studio High Quality — 320 kbps',
-    descAr: 'الأفضل للنقاء الصوتي والاستماع بالسماعات',
+    titleAr: 'جودة عالية — 320 kbps',
+    titleEn: 'High Quality — 320 kbps',
+    descAr: 'صوت واضح ومناسب للسماعات',
     descEn: 'Best clarity for headphones and studio EQ',
   },
   {
     id: 'mp3-128',
-    titleAr: 'جودة قياسية اقتصادية — 128 kbps',
+    titleAr: 'جودة متوسطة — 128 kbps',
     titleEn: 'Standard Compact — 128 kbps',
-    descAr: 'حجم أصغر لتوفير مساحة التخزين على الهاتف',
+    descAr: 'حجم أصغر لتوفير مساحة الهاتف',
     descEn: 'Smaller file size to save phone storage',
   },
   {
     id: 'wav-pure',
-    titleAr: 'صوت خام غير مضغوط — WAV Pure',
-    titleEn: 'Uncompressed Pure Vocal — WAV',
-    descAr: 'حفظ مباشر بدون فقدان للتفاصيل الصوتية',
+    titleAr: 'جودة أصلية — WAV',
+    titleEn: 'Lossless Audio — WAV',
+    descAr: 'ملف غير مضغوط بأعلى دقة',
     descEn: 'Lossless pure vocal master format',
   },
 ];
@@ -109,8 +109,8 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
           <span>
             {getPurityLabel(track.purity, lang)} · {formatDuration(track.durationSec)} ·{' '}
             {lang === 'ar'
-              ? 'يُحفظ في التحميلات ومكتبتي أوفلاين'
-              : 'Saved to Downloads & My Library offline'}
+              ? 'يُحفظ في التحميلات ومكتبتي'
+              : 'Saved to Downloads & Library'}
           </span>
         </div>
 
@@ -170,7 +170,7 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
               <ListPlus className="h-3.5 w-3.5 text-[var(--nb-accent-text)]" />
               <span>
                 {lang === 'ar'
-                  ? 'إضافة تلقائياً إلى قائمة تشغيل (اختياري)'
+                  ? 'إضافة إلى قائمة تشغيل (اختياري)'
                   : 'Also add to a playlist (optional)'}
               </span>
             </label>
@@ -182,8 +182,8 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
             >
               <option value="">
                 {lang === 'ar'
-                  ? 'التحميلات ومكتبتي فقط (تلقائي)'
-                  : 'Downloads & My Library only (automatic)'}
+                  ? 'التحميلات ومكتبتي فقط'
+                  : 'Downloads & My Library only'}
               </option>
               {playlists.map((pl) => (
                 <option key={pl.id} value={pl.id}>
@@ -204,8 +204,8 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
             />
             <span>
               {lang === 'ar'
-                ? 'تشغيل المقطع فوراً داخل التطبيق من ذاكرة الهاتف بعد التحميل'
-                : 'Play inside the app from local storage immediately after saving'}
+                ? 'تشغيل المقطع تلقائياً بعد انتهاء التحميل'
+                : 'Play immediately after saving'}
             </span>
           </label>
 
@@ -218,7 +218,7 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
             />
             <span>
               {lang === 'ar'
-                ? 'حفظ نسخة ملف صوتي إضافية في مجلد التنزيلات على الجهاز'
+                ? 'حفظ نسخة إضافية في ملفات الجهاز'
                 : 'Also save an extra audio file copy to your Downloads folder'}
             </span>
           </label>
@@ -246,7 +246,15 @@ export const DownloadSheet: React.FC<DownloadSheetProps> = ({
             className="flex-[1.6] h-12 flex items-center justify-center gap-2 rounded-xl bg-[var(--nb-accent)] hover:bg-[var(--nb-accent-hover)] text-white text-sm font-semibold transition-colors whitespace-nowrap"
           >
             <Download className="h-4 w-4" />
-            <span>{lang === 'ar' ? 'حفظ على الهاتف والتشغيل' : 'Save to Phone & Play'}</span>
+            <span>
+              {lang === 'ar'
+                ? autoPlayAfterSave
+                  ? 'تحميل وتشغيل'
+                  : 'حفظ على الجهاز'
+                : autoPlayAfterSave
+                ? 'Download & Play'
+                : 'Save to Device'}
+            </span>
           </button>
         </div>
       </div>

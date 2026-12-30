@@ -406,7 +406,7 @@ export default function App() {
         if (prev <= 1) {
           engineRef.current?.pause();
           ytBridgeRef.current?.pause();
-          showToast(lang === 'ar' ? 'انتهى مؤقت النوم وتوقف التشغيل' : 'Sleep timer ended');
+          showToast(lang === 'ar' ? 'انتهى مؤقت النوم' : 'Sleep timer ended');
           return null;
         }
         return prev - 1;
@@ -553,7 +553,7 @@ export default function App() {
         setIsBuffering(false);
         setPlaybackError(
           lang === 'ar'
-            ? 'تعذر تشغيل البث الصوتي لهذا المقطع حالياً — اضغط إعادة أو جرّب نسخة أخرى.'
+            ? 'تعذر تشغيل المقطع الآن — اضغط إعادة أو اختر نسخة أخرى.'
             : 'Could not stream this track right now — tap Retry or try another source.'
         );
       }
@@ -587,7 +587,7 @@ export default function App() {
               setPlaybackError(null);
               showToast(
                 lang === 'ar'
-                  ? 'تم التشغيل عبر البث الصوتي المباشر للجهاز'
+                  ? 'تم التشغيل مباشرة على جهازك'
                   : 'Playing via direct native vocal audio stream'
               );
               return;
@@ -613,7 +613,7 @@ export default function App() {
                 setPlaybackError(null);
                 showToast(
                   lang === 'ar'
-                    ? 'تم التبديل تلقائياً إلى بث صوتي مباشر عالي الجودة'
+                    ? 'تم التبديل تلقائياً إلى مصدر صوت بديل'
                     : 'Switched automatically to a direct vocal stream'
                 );
                 return;
@@ -629,10 +629,10 @@ export default function App() {
         setPlaybackError(
           embedBlocked
             ? lang === 'ar'
-              ? 'صاحب الفيديو يمنع التشغيل الخارجي — جرّب نتيجة أخرى أو مصدر ساوند كلاود.'
+              ? 'صاحب الفيديو يمنع التشغيل الخارجي — جرّب نتيجة أخرى.'
               : 'Embedded playback is disabled by the uploader — try another vocal match.'
             : lang === 'ar'
-            ? 'تعذر تشغيل بث يوتيوب حالياً — اضغط إعادة للمحاولة.'
+            ? 'تعذر تشغيل المقطع — اضغط إعادة للمحاولة.'
             : 'YouTube stream failed — tap Retry or pick another match.'
         );
       })();
@@ -893,7 +893,7 @@ export default function App() {
         setSearchHasMore(false);
         setSearchError(
           lang === 'ar'
-            ? 'تعذر الاتصال بمحرك البحث المباشر — تم البحث في المكتبة الصافية المحلية.'
+            ? 'تعذر الاتصال بالإنترنت — يتم البحث في المكتبة المحفوظة.'
             : 'Live universal search offline — showing verified local vocal library results.'
         );
       } finally {
@@ -1098,7 +1098,7 @@ export default function App() {
             clearJobAfter(100);
             showToast(
               lang === 'ar'
-                ? 'هذا المقطع يعمل للاستماع المباشر الآن — للحفظ أوفلاين على الجهاز اختر نتيجة «تحميل مباشر»'
+                ? 'هذا المقطع متاح للاستماع المباشر فقط — اختر نتيجة «تحميل مباشر» لحفظه على جهازك'
                 : 'This track streams live in-app — choose a Direct Download result to save offline'
             );
             return;
@@ -1200,8 +1200,8 @@ export default function App() {
         showToast(
           lang === 'ar'
             ? autoPlayAfterSave
-              ? `تم حفظ "${track.title}" في التحميلات ومكتبتي وجاري تشغيله أوفلاين`
-              : `تم حفظ "${track.title}" في التحميلات ومكتبتي ويعمل بدون إنترنت`
+              ? `تم حفظ "${track.title}" في التحميلات ومكتبتي وجاري تشغيله`
+              : `تم حفظ "${track.title}" في التحميلات ومكتبتي`
             : autoPlayAfterSave
             ? `Saved "${track.title}" to Downloads & Library — now playing offline`
             : `Saved "${track.title}" to Downloads & Library for offline playback`
@@ -1211,9 +1211,9 @@ export default function App() {
       } catch {
         updateJob({
           status: 'error',
-          errorMessage: lang === 'ar' ? 'تعذر حفظ الملف محلياً' : 'Local save failed',
+          errorMessage: lang === 'ar' ? 'تعذر حفظ الملف' : 'Local save failed',
         });
-        showToast(lang === 'ar' ? 'تعذر إكمال التحميل المحلي' : 'Could not complete download');
+        showToast(lang === 'ar' ? 'تعذر إكمال التحميل' : 'Could not complete download');
       }
     },
     [lang, showToast, loadAndPlayTrack, rememberTrackMeta]
@@ -1229,15 +1229,15 @@ export default function App() {
       if (capped.length === 0) {
         showToast(
           lang === 'ar'
-            ? 'اختر مصدر «ساوند كلاود — تحميل مباشر» لحفظ عدة مقاطع أوفلاين دفعة واحدة'
+            ? 'اختر مصدر «ساوند كلاود — تحميل مباشر» لتحميل عدة مقاطع معاً'
             : 'Filter by SoundCloud Direct Download to batch-save multiple tracks offline'
         );
         return;
       }
       showToast(
         lang === 'ar'
-          ? `جاري حفظ ${capped.length} مقاطع صافية على جهازك للتشغيل أوفلاين...`
-          : `Saving ${capped.length} pure vocal tracks to your device...`
+          ? `جاري تحميل ${capped.length} مقاطع إلى جهازك...`
+          : `Saving ${capped.length} tracks to your device...`
       );
       for (const tr of capped) {
         await handleConfirmDownload(tr, 'mp3-320', false, false);
@@ -1790,7 +1790,7 @@ export default function App() {
                     {currentTrack.artist}
                     {isOfflinePlayback && (
                       <span className="ms-1.5 text-[var(--nb-brass)] font-medium">
-                        · {lang === 'ar' ? 'أوفلاين من الجهاز' : 'Offline'}
+                        · {lang === 'ar' ? 'محفوظ' : 'Offline'}
                       </span>
                     )}
                   </p>

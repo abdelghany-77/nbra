@@ -124,7 +124,7 @@ export const SettingsApkModal: React.FC<SettingsApkModalProps> = ({
           {/* Pro Audio Engine Settings */}
           <div className="pt-4 border-t border-[var(--nb-border)] space-y-3">
             <p className="text-xs font-semibold text-[var(--nb-ink-muted)] uppercase tracking-wider">
-              {lang === 'ar' ? 'معالجة الصوت الاحترافية' : 'Studio Audio Processing'}
+              {lang === 'ar' ? 'تحسين الصوت' : 'Audio Processing'}
             </p>
 
             <button
@@ -140,11 +140,11 @@ export const SettingsApkModal: React.FC<SettingsApkModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-[var(--nb-ink)]">
-                    {lang === 'ar' ? 'المعادل الصوتي خماسي النطاق' : '5-Band Vocal Equalizer'}
+                    {lang === 'ar' ? 'المعادل الصوتي' : '5-Band Vocal Equalizer'}
                   </p>
                   <p className="text-xs text-[var(--nb-ink-muted)] truncate">
                     {lang === 'ar'
-                      ? 'تفعيل أو تجاوز منحنى المعادل الصوتي'
+                      ? 'تخصيص ترددات الصوت حسب ذوقك'
                       : 'Enable or bypass live EQ curve shaping'}
                   </p>
                 </div>
@@ -181,11 +181,11 @@ export const SettingsApkModal: React.FC<SettingsApkModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-[var(--nb-ink)]">
-                    {lang === 'ar' ? 'موازن ديناميكي للصوت البشري' : 'Vocal Leveler (Dynamics)'}
+                    {lang === 'ar' ? 'موازن الصوت' : 'Vocal Leveler (Dynamics)'}
                   </p>
                   <p className="text-xs text-[var(--nb-ink-muted)] truncate">
                     {lang === 'ar'
-                      ? 'يوحّد ارتفاع الصوت ويبرز الهمس والوضوح'
+                      ? 'يحافظ على ثبات مستوى الصوت ووضوحه'
                       : 'Evens out peaks and lifts soft vocal phrases'}
                   </p>
                 </div>

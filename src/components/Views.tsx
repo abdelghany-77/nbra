@@ -97,7 +97,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           <div>
             <p className="text-xs font-medium text-[var(--nb-brass)] tracking-wide">
               {lang === 'ar'
-                ? 'صوت بشري نقي · بدون موسيقى · تشغيل محلي أوفلاين'
+                ? 'بدون موسيقى · يعمل بدون إنترنت'
                 : 'Pure Human Voice · Zero Instruments · Local Offline Playback'}
             </p>
             <h1 className="mt-3 font-display text-2xl sm:text-3xl font-bold leading-tight text-[var(--nb-ink)]">
@@ -212,7 +212,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
             <p className="text-xs text-[var(--nb-ink-muted)] mt-0.5 font-mono tabular-nums">
               {tracks.length}{' '}
               <span className="font-sans">
-                {lang === 'ar' ? 'مقطع موثّق بدون موسيقى' : 'verified music-free tracks'}
+                {lang === 'ar' ? 'مقطع بدون موسيقى' : 'verified music-free tracks'}
               </span>
             </p>
           </div>
@@ -474,7 +474,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
         </h1>
         <p className="mt-0.5 text-xs sm:text-sm text-[var(--nb-ink-muted)]">
           {lang === 'ar'
-            ? 'ابحث عن أي أغنية أو نشيد — يتم جلب النسخ بدون موسيقى والأكابيلا فقط.'
+            ? 'ابحث عن أي أغنية أو فنان أو نشيد، وستظهر النسخ بدون موسيقى فقط.'
             : 'Search any song or artist — returns strictly music-free and vocal-only versions.'}
         </p>
       </div>
@@ -608,7 +608,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
             <span>
-              {lang === 'ar' ? 'فلاتر الصوت الصافي' : 'Vocal Filters'}
+              {lang === 'ar' ? 'تصفية النتائج' : 'Vocal Filters'}
               {activeAdvancedCount > 0 ? ` (${activeAdvancedCount})` : ''}
             </span>
             <ChevronDown
@@ -623,7 +623,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       {/* Collapsible Multi-Dimensional Filter & Exclusion Guard Drawer */}
       {showAdvancedFilters && (
         <section
-          aria-label={lang === 'ar' ? 'إعدادات التصفية الصوتية الصارمة' : 'Strict vocal filtering controls'}
+          aria-label={lang === 'ar' ? 'خيارات التصفية' : 'Filter options'}
           className="rounded-2xl border border-[var(--nb-border)] bg-[var(--nb-surface)] p-4 sm:p-5 space-y-4"
         >
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -679,12 +679,12 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 onChange={(e) => onSourceFilterChange(e.target.value as SearchSourceFilter)}
                 className="h-10 w-full rounded-xl border border-[var(--nb-border-strong)] bg-[var(--nb-canvas)] px-3 text-xs font-medium text-[var(--nb-ink)] focus:border-[var(--nb-accent)] focus:outline-none"
               >
-                <option value="all">{lang === 'ar' ? 'الكل (يوتيوب + ساوند كلاود + المكتبة)' : 'All sources'}</option>
-                <option value="youtube">{lang === 'ar' ? 'يوتيوب بدون موسيقى' : 'YouTube (Vocals Only)'}</option>
+                <option value="all">{lang === 'ar' ? 'الكل' : 'All sources'}</option>
+                <option value="youtube">{lang === 'ar' ? 'يوتيوب' : 'YouTube (Vocals Only)'}</option>
                 <option value="soundcloud">{lang === 'ar' ? 'ساوند كلاود — تحميل مباشر' : 'SoundCloud (Direct Download)'}</option>
-                <option value="catalog">{lang === 'ar' ? 'المكتبة الصافية الموثقة' : 'Verified Studio Catalog'}</option>
-                <option value="archive">{lang === 'ar' ? 'الأرشيف المباشر' : 'Live Internet Archive'}</option>
-                <option value="offline-only">{lang === 'ar' ? 'المحملة محلياً فقط' : 'Downloaded Offline Only'}</option>
+                <option value="catalog">{lang === 'ar' ? 'مكتبة نبرة' : 'Nabra Catalog'}</option>
+                <option value="archive">{lang === 'ar' ? 'الأرشيف' : 'Internet Archive'}</option>
+                <option value="offline-only">{lang === 'ar' ? 'المحفوظة على الجهاز' : 'Downloaded Offline Only'}</option>
               </select>
             </div>
 
@@ -701,11 +701,11 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 onChange={(e) => onSortByChange(e.target.value as SearchSortOption)}
                 className="h-10 w-full rounded-xl border border-[var(--nb-border-strong)] bg-[var(--nb-canvas)] px-3 text-xs font-medium text-[var(--nb-ink)] focus:border-[var(--nb-accent)] focus:outline-none"
               >
-                <option value="relevance">{lang === 'ar' ? 'الأكثر تطابقاً' : 'Best match'}</option>
-                <option value="offline-first">{lang === 'ar' ? 'المحملة محلياً أولاً' : 'Offline saved first'}</option>
-                <option value="bitrate-desc">{lang === 'ar' ? 'أعلى جودة صوت' : 'Highest bitrate'}</option>
-                <option value="duration-asc">{lang === 'ar' ? 'الأقصر أولاً' : 'Shortest first'}</option>
-                <option value="duration-desc">{lang === 'ar' ? 'الأطول أولاً' : 'Longest first'}</option>
+                <option value="relevance">{lang === 'ar' ? 'الأكثر صلة' : 'Best match'}</option>
+                <option value="offline-first">{lang === 'ar' ? 'المحفوظة أولاً' : 'Offline saved first'}</option>
+                <option value="bitrate-desc">{lang === 'ar' ? 'أعلى جودة' : 'Highest bitrate'}</option>
+                <option value="duration-asc">{lang === 'ar' ? 'الأقصر مدة' : 'Shortest first'}</option>
+                <option value="duration-desc">{lang === 'ar' ? 'الأطول مدة' : 'Longest first'}</option>
               </select>
             </div>
           </div>
@@ -715,7 +715,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="text-xs text-[var(--nb-ink-muted)]">
                 <span className="font-semibold text-[var(--nb-ink)]">
-                  {lang === 'ar' ? 'كلمات محظورة إضافية:' : 'Custom blocked terms:'}
+                  {lang === 'ar' ? 'كلمات مستبعدة:' : 'Excluded terms:'}
                 </span>{' '}
                 {customBlockedTerms.length > 0 ? (
                   <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 ms-1">
@@ -724,7 +724,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                         key={term}
                         type="button"
                         onClick={() => onRemoveCustomBlockedTerm(term)}
-                        aria-label={`${lang === 'ar' ? 'إزالة كلمة محظورة' : 'Remove blocked term'} ${term}`}
+                        aria-label={`${lang === 'ar' ? 'إزالة كلمة مستبعدة' : 'Remove blocked term'} ${term}`}
                         className="inline-flex items-center gap-1 text-xs font-mono text-[var(--nb-accent-text)] hover:text-red-500 transition-colors"
                       >
                         <span>{term}</span>
@@ -734,14 +734,14 @@ export const SearchView: React.FC<SearchViewProps> = ({
                   </span>
                 ) : (
                   <span className="text-[var(--nb-ink-subtle)]">
-                    {lang === 'ar' ? 'الحجب الافتراضي للآلات مفعّل' : 'Default instrument guard active'}
+                    {lang === 'ar' ? 'تتم تصفية الموسيقى تلقائياً' : 'Default instrument guard active'}
                   </span>
                 )}
               </div>
 
               <form onSubmit={handleAddExclusion} className="flex items-center gap-2 shrink-0">
                 <label htmlFor="custom-block-input" className="sr-only">
-                  {lang === 'ar' ? 'إضافة كلمة محظورة' : 'Add custom excluded word'}
+                  {lang === 'ar' ? 'إضافة كلمة للاستبعاد' : 'Add custom excluded word'}
                 </label>
                 <input
                   id="custom-block-input"
@@ -751,14 +751,14 @@ export const SearchView: React.FC<SearchViewProps> = ({
                     setNewBlockedTerm(e.target.value);
                     if (blockedInputError) setBlockedInputError(null);
                   }}
-                  placeholder={lang === 'ar' ? 'احجب كلمة (مثلاً: إيقاع)' : 'Exclude word (e.g. drums)'}
+                  placeholder={lang === 'ar' ? 'استبعد كلمة (مثل: إيقاع)' : 'Exclude word (e.g. drums)'}
                   className="h-9 w-44 rounded-lg border border-[var(--nb-border-strong)] bg-[var(--nb-canvas)] px-3 text-xs text-[var(--nb-ink)] placeholder:text-[var(--nb-ink-subtle)] focus:border-[var(--nb-accent)] focus:outline-none"
                 />
                 <button
                   type="submit"
                   className="h-9 px-3 rounded-lg border border-[var(--nb-border-strong)] bg-[var(--nb-surface-muted)] hover:bg-[var(--nb-surface-hover)] text-xs font-medium text-[var(--nb-ink)] whitespace-nowrap transition-colors"
                 >
-                  {lang === 'ar' ? 'إضافة حجب' : 'Exclude'}
+                  {lang === 'ar' ? 'استبعاد' : 'Exclude'}
                 </button>
               </form>
             </div>
@@ -778,9 +778,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
         >
           <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--nb-accent-text)]" />
           <p className="truncate">
-            {lang === 'ar'
-              ? 'تم تصحيح البحث إملائياً تلقائياً إلى:'
-              : 'Automatically corrected spelling to:'}{' '}
+            {lang === 'ar' ? 'عرض نتائج لـ:' : 'Showing results for:'}{' '}
             <span className="font-bold text-[var(--nb-accent-text)]">{correctedQuery}</span>
           </p>
         </div>
@@ -811,18 +809,18 @@ export const SearchView: React.FC<SearchViewProps> = ({
           <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--nb-ink)]">
             <ShieldCheck className="h-4 w-4 text-[var(--nb-accent-text)] shrink-0" />
             <span className="font-mono tabular-nums">{visibleResults.length}</span>
-            <span>{lang === 'ar' ? 'نتيجة صافية' : 'pure vocal matches'}</span>
+            <span>{lang === 'ar' ? 'نتيجة' : 'results'}</span>
           </span>
           {liveSourceCount > 0 && (
             <span className="text-[var(--nb-ink-muted)]">
               <span className="font-mono tabular-nums">+{liveSourceCount}</span>{' '}
-              {lang === 'ar' ? 'مباشر' : 'live'}
+              {lang === 'ar' ? 'من الإنترنت' : 'online'}
             </span>
           )}
           {filteredOutCount > 0 && (
             <span className="text-[var(--nb-ink-subtle)]">
               {lang === 'ar'
-                ? `استُبعد ${filteredOutCount} بموسيقى`
+                ? `تم استبعاد ${filteredOutCount} بموسيقى`
                 : `${filteredOutCount} musical filtered`}
             </span>
           )}
@@ -837,8 +835,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
             <Download className="h-3.5 w-3.5" />
             <span>
               {lang === 'ar'
-                ? `حفظ الكل محلياً (${downloadableCount})`
-                : `Save All Offline (${downloadableCount})`}
+                ? `تحميل الكل (${downloadableCount})`
+                : `Download All (${downloadableCount})`}
             </span>
           </button>
         )}
@@ -908,11 +906,11 @@ export const SearchView: React.FC<SearchViewProps> = ({
             <span>
               {loadingMore
                 ? lang === 'ar'
-                  ? 'جاري جلب المزيد من النتائج الصافية...'
-                  : 'Loading more pure vocal results...'
+                  ? 'جاري تحميل المزيد...'
+                  : 'Loading more results...'
                 : lang === 'ar'
-                ? 'عرض المزيد من النتائج الصافية'
-                : 'Load More Pure Vocal Results'}
+                ? 'عرض المزيد'
+                : 'Load More Results'}
             </span>
           </button>
         </div>
@@ -1002,8 +1000,8 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
             <Play className="h-4 w-4 fill-current" />
             <span>
               {lang === 'ar'
-                ? `تشغيل المحملات أوفلاين (${downloadedTracksList.length})`
-                : `Play All Offline (${downloadedTracksList.length})`}
+                ? `تشغيل الكل (${downloadedTracksList.length})`
+                : `Play All (${downloadedTracksList.length})`}
             </span>
           </button>
         )}
@@ -1023,14 +1021,14 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[var(--nb-ink)]">
                 {lang === 'ar'
-                  ? 'التحميلات المحفوظة على جهازك'
+                  ? 'المحفوظات على جهازك'
                   : 'Saved Offline on Your Device'}
               </p>
               <p className="mt-0.5 truncate text-xs text-[var(--nb-ink-muted)]">
                 {storageInfo?.isNative
                   ? storageInfo.directoryPath
                   : lang === 'ar'
-                  ? 'جميع مقاطعك المحملة متاحة للاستماع الفوري بدون إنترنت'
+                  ? 'متاحة للاستماع في أي وقت بدون إنترنت'
                   : 'All saved tracks are ready for instant offline playback'}
               </p>
             </div>
@@ -1051,7 +1049,7 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
                 onClick={onRequestNativePermission}
                 className="h-10 px-3.5 rounded-xl bg-[var(--nb-accent)] hover:bg-[var(--nb-accent-hover)] text-white text-xs font-semibold whitespace-nowrap"
               >
-                {lang === 'ar' ? 'تفعيل إذن التخزين' : 'Grant Storage Access'}
+                {lang === 'ar' ? 'السماح بالتخزين' : 'Grant Storage Access'}
               </button>
             )}
           </div>
@@ -1070,8 +1068,8 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--nb-accent-text)]" />
               <span>
                 {lang === 'ar'
-                  ? 'مرتّبة تلقائياً حسب نوع الصوت (صافي · أكابيلا · إلقاء)'
-                  : 'Auto-organized by vocal style (Pure · Acapella · Poetry)'}
+                  ? 'مرتّبة حسب النوع: بدون موسيقى · أكابيلا · شعر وإلقاء'
+                  : 'Organized by style: Vocals · Acapella · Poetry'}
               </span>
             </span>
 
@@ -1081,7 +1079,7 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
                 onClick={() => setConfirmClear(true)}
                 className="text-[var(--nb-ink-muted)] hover:text-red-500 transition-colors"
               >
-                {lang === 'ar' ? 'تفريغ جميع التحميلات' : 'Clear all downloads'}
+                {lang === 'ar' ? 'حذف الكل' : 'Clear all downloads'}
               </button>
             )}
 
@@ -1149,7 +1147,7 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
               type="search"
               value={offlineQuery}
               onChange={(e) => setOfflineQuery(e.target.value)}
-              placeholder={lang === 'ar' ? 'ابحث داخل ملفاتك المحملة...' : 'Filter local files...'}
+              placeholder={lang === 'ar' ? 'ابحث في التحميلات...' : 'Filter local files...'}
               className="h-10 w-full rounded-xl border border-[var(--nb-border-strong)] bg-[var(--nb-surface)] ps-10 pe-3 text-xs text-[var(--nb-ink)] placeholder:text-[var(--nb-ink-subtle)] focus:border-[var(--nb-accent)] focus:outline-none"
             />
           </div>
@@ -1230,7 +1228,7 @@ export const DownloadsView: React.FC<DownloadsViewProps> = ({
                 onClick={onGoDiscover}
                 className="mt-5 h-11 px-5 rounded-xl bg-[var(--nb-accent)] hover:bg-[var(--nb-accent-hover)] text-white text-sm font-semibold transition-colors"
               >
-                {lang === 'ar' ? 'تصفح الأناشيد الصافية' : 'Browse Vocal Tracks'}
+                {lang === 'ar' ? 'تصفح المختارات' : 'Browse Vocal Tracks'}
               </button>
             )}
           </div>
@@ -1339,7 +1337,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </h1>
           <p className="mt-1 text-sm text-[var(--nb-ink-muted)]">
             {lang === 'ar'
-              ? 'جميع مقاطعك المحملة، قوائم التشغيل، المفضلة، وملفات جهازك في مكان واحد.'
+              ? 'تحميلاتك وقوائم التشغيل والمفضلة في مكان واحد.'
               : 'All your downloaded vocals, custom playlists, favorites, and device files in one place.'}
           </p>
         </div>
@@ -1400,12 +1398,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-[var(--nb-ink)]">
                   {lang === 'ar'
-                    ? `محفوظاتك على الجهاز (${downloads.length})`
+                    ? `المحفوظات (${downloads.length})`
                     : `Saved on Your Device (${downloads.length})`}
                 </p>
                 <p className="text-xs text-[var(--nb-ink-muted)]">
                   {lang === 'ar'
-                    ? `تضم تلقائياً كل ما تحمله من التطبيق بالإضافة إلى ${localImports.length} ملف مستورد`
+                    ? localImports.length > 0
+                      ? `تشمل تحميلاتك من التطبيق و${localImports.length} ملف مستورد`
+                      : 'كل ما تحمله من التطبيق يُحفظ هنا للاستماع بدون إنترنت'
                     : `Automatically includes every downloaded track plus ${localImports.length} imported files`}
                 </p>
               </div>

@@ -1,6 +1,6 @@
 {
   "name": "نَبْرَة — Nabra",
-  "description": "مشغل ومحرك بحث احترافي للصوتيات البشرية الصافية بدون موسيقى مع حفظ محلي أوفلاين ومعادل صوتي 5 نطاقات.",
+  "description": "تطبيق للاستماع وتحميل الأناشيد والأكابيلا والقصائد بدون موسيقى مع حفظها على جهازك للاستماع بدون إنترنت.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

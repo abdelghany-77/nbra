@@ -5,27 +5,27 @@ export const EQ_PRESETS: Record<
   { labelAr: string; labelEn: string; gains: number[] }
 > = {
   'vocal-clarity': {
-    labelAr: 'نقاء بشري',
+    labelAr: 'وضوح الصوت',
     labelEn: 'Vocal Clarity',
     gains: [-2, 1, 4.5, 3.5, 1.5],
   },
   'studio-hall': {
-    labelAr: 'صدى الاستوديو',
+    labelAr: 'قاعة',
     labelEn: 'Studio Hall',
     gains: [2, 2.5, 1.5, 3, 2.5],
   },
   'warm-acapella': {
-    labelAr: 'دفء الأكابيلا',
+    labelAr: 'دافئ',
     labelEn: 'Warm Acapella',
     gains: [3.5, 3, 1, -0.5, 1],
   },
   'spoken-word': {
-    labelAr: 'شعر وإلقاء',
+    labelAr: 'إلقاء',
     labelEn: 'Spoken Word',
     gains: [-4, 0.5, 5, 4, 0],
   },
   flat: {
-    labelAr: 'متوازن',
+    labelAr: 'عادي',
     labelEn: 'Balanced',
     gains: [0, 0, 0, 0, 0],
   },

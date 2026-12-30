@@ -419,13 +419,13 @@ export function loadPlaylists(): UserPlaylist[] {
   return [
     {
       id: 'pl-morning',
-      name: 'صباحيات بدون موسيقى',
+      name: 'أناشيد الصباح',
       trackIds: ['v-01', 'v-04', 'v-08'],
       createdAt: Date.now() - 86400000,
     },
     {
       id: 'pl-focus',
-      name: 'أكابيلا للتركيز والهدوء',
+      name: 'للتركيز والهدوء',
       trackIds: ['v-02', 'v-07', 'v-09'],
       createdAt: Date.now() - 43200000,
     },

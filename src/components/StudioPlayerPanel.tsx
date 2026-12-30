@@ -540,11 +540,11 @@ export const StudioPlayerPanel: React.FC<StudioPlayerPanelProps> = ({
           <Mic2 className="h-6 w-6" />
         </div>
         <h3 className="mt-4 font-display text-base font-semibold text-[var(--nb-ink)]">
-          {lang === 'ar' ? 'استوديو الصوت الصافي' : 'Pure Vocal Studio'}
+          {lang === 'ar' ? 'المشغّل' : 'Audio Player'}
         </h3>
         <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-[var(--nb-ink-muted)]">
           {lang === 'ar'
-            ? 'اختر أي نشيد أو مقطع صوتي لبدء الاستماع وضبط المعادل الصوتي.'
+            ? 'اختر أي مقطع لبدء الاستماع وضبط المعادل الصوتي.'
             : 'Select any vocal track to start playback and tune the 5-band equalizer.'}
         </p>
       </div>
@@ -804,7 +804,7 @@ export const StudioPlayerPanel: React.FC<StudioPlayerPanelProps> = ({
                 aria-pressed={compressorEnabled}
                 title={
                   lang === 'ar'
-                    ? 'موازن ديناميكي يضبط مستوى الصوت البشري'
+                    ? 'يحافظ على ثبات مستوى الصوت ووضوحه'
                     : 'Studio Vocal Leveler (Dynamics Compressor)'
                 }
                 className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
@@ -814,7 +814,7 @@ export const StudioPlayerPanel: React.FC<StudioPlayerPanelProps> = ({
                 }`}
               >
                 <AudioWaveform className="h-3 w-3" />
-                <span>{lang === 'ar' ? 'موازن' : 'Leveler'}</span>
+                <span>{lang === 'ar' ? 'موازن الصوت' : 'Leveler'}</span>
               </button>
             </div>
 
@@ -923,7 +923,7 @@ export const StudioPlayerPanel: React.FC<StudioPlayerPanelProps> = ({
           ) : (
             <p className="py-12 text-center text-sm text-[var(--nb-ink-muted)]">
               {lang === 'ar'
-                ? 'لا تتوفر كلمات متزامنة لهذا المقطع حالياً.'
+                ? 'لا تتوفر كلمات لهذا المقطع.'
                 : 'No synchronized lyrics available for this vocal track.'}
             </p>
           )}

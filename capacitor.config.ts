@@ -14,6 +14,11 @@ export interface CapacitorConfig {
     CapacitorHttp?: {
       enabled: boolean;
     };
+    SystemBars?: {
+      insetsHandling?: 'native' | 'css' | 'disable';
+      style?: 'DARK' | 'LIGHT' | 'DEFAULT';
+      hidden?: boolean;
+    };
   };
 }
 
@@ -32,6 +37,11 @@ const config: CapacitorConfig = {
   plugins: {
     CapacitorHttp: {
       enabled: true,
+    },
+    SystemBars: {
+      insetsHandling: 'native',
+      style: 'DARK',
+      hidden: false,
     },
   },
 };
