@@ -201,6 +201,43 @@ function buildYouTubeQueryVariants(universalQuery: string, page: number): string
   return Array.from(new Set(enPages[Math.min(page - 1, enPages.length - 1)]));
 }
 
+async function fetchYouTubeInnertubeFallback(
+  queryStr: string
+): Promise<{ renderers: Record<string, unknown>[]; correctedQuery: string | null }> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5500);
+    const res = await fetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': BROWSER_UA,
+        'Accept-Language': 'ar,en-US;q=0.9,en;q=0.8',
+      },
+      body: JSON.stringify({
+        context: {
+          client: {
+            clientName: 'WEB',
+            clientVersion: '2.20241201.00.00',
+            hl: 'ar',
+          },
+        },
+        query: queryStr,
+      }),
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return { renderers: [], correctedQuery: null };
+    const json = (await res.json()) as unknown;
+    const renderers: Record<string, unknown>[] = [];
+    collectYouTubeVideoRenderers(json, renderers);
+    const correctedQuery = extractYouTubeSpellCorrection(JSON.stringify(json));
+    return { renderers, correctedQuery };
+  } catch {
+    return { renderers: [], correctedQuery: null };
+  }
+}
+
 async function fetchOneYouTubePage(
   queryStr: string
 ): Promise<{ renderers: Record<string, unknown>[]; correctedQuery: string | null }> {
@@ -216,19 +253,26 @@ async function fetchOneYouTubePage(
       },
     });
     clearTimeout(timeout);
-    if (!res.ok) return { renderers: [], correctedQuery: null };
+    if (!res.ok) return await fetchYouTubeInnertubeFallback(queryStr);
 
     const html = await res.text();
     const correctedQuery = extractYouTubeSpellCorrection(html);
     const dataMatch = html.match(/var ytInitialData = (\{.+?\});<\/script>/);
-    if (!dataMatch) return { renderers: [], correctedQuery };
+    if (!dataMatch) {
+      const fb = await fetchYouTubeInnertubeFallback(queryStr);
+      return { renderers: fb.renderers, correctedQuery: correctedQuery ?? fb.correctedQuery };
+    }
 
     const ytData = JSON.parse(dataMatch[1]) as unknown;
     const renderers: Record<string, unknown>[] = [];
     collectYouTubeVideoRenderers(ytData, renderers);
+    if (renderers.length === 0) {
+      const fb = await fetchYouTubeInnertubeFallback(queryStr);
+      return { renderers: fb.renderers, correctedQuery: correctedQuery ?? fb.correctedQuery };
+    }
     return { renderers, correctedQuery };
   } catch {
-    return { renderers: [], correctedQuery: null };
+    return await fetchYouTubeInnertubeFallback(queryStr);
   }
 }
 
@@ -309,6 +353,24 @@ async function searchYouTubeVocalOnly(
         if (tracks.length >= 75) break;
       }
       if (tracks.length >= 75) break;
+    }
+
+    // Sort accepted YouTube tracks by relevance to the user's core query
+    const coreForSort = (correctedQuery ?? universalQuery)
+      .replace(
+        /\s*(?:بدون\s*موسيق[ىي]|بلا\s*موسيق[ىي]|من\s*غير\s*موسيق[ىي]|صوت\s*فقط|نسخ[ةه]\s*صوتي[ةه]|أ?كابيلا|vocals?\s+only\s+without\s+music|without\s+music|no\s+music|vocals?\s+only|acapella)\s*/gi,
+        ' '
+      )
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (coreForSort) {
+      tracks.sort((a, b) => {
+        const sa = scoreTrackRelevance(coreForSort, a.title, a.artist);
+        const sb = scoreTrackRelevance(coreForSort, b.title, b.artist);
+        if (sb.ratio !== sa.ratio) return sb.ratio - sa.ratio;
+        return sb.matched - sa.matched;
+      });
     }
 
     return { tracks, correctedQuery, filteredOutCount };

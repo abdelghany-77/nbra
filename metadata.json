@@ -1,6 +1,0 @@
-{
-  "name": "صدى صافي — Sada Safi",
-  "description": "مشغل ومحمل صوتيات بدون موسيقى فقط — بحث ذكي عن الأناشيد والأكابيلا، تحميل محلي للاستماع بدون إنترنت، ومعادل صوتي احترافي.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

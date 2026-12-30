@@ -53,6 +53,10 @@ import {
   savePlaylists,
 } from './services/localStorageDb';
 import { downloadYouTubeAudioOnNativePhone } from './services/nativeCapacitorDownloader';
+import {
+  fetchArchiveBlobDirect,
+  searchUniversalVocalTracks,
+} from './services/universalSearch';
 import { buildStrictVocalQuery, filterVocalTracks } from './utils/vocalFilter';
 import { COPY } from './utils/i18n';
 import { BrandLogo } from './components/BrandLogo';
@@ -484,12 +488,14 @@ export default function App() {
           return;
         }
 
-        // 4. Live SSRF-protected Archive.org stream
+        // 4. Live Archive.org stream (direct on native Android APK, SSRF-protected proxy on web)
         if (track.remoteUrl) {
           ytBridgeRef.current?.stop();
           activeEngineRef.current = 'html5';
-          const proxyUrl = `/api/stream?url=${encodeURIComponent(track.remoteUrl)}`;
-          await engine.loadSource(proxyUrl, false);
+          const streamUrl = isCapacitorNative()
+            ? track.remoteUrl
+            : `/api/stream?url=${encodeURIComponent(track.remoteUrl)}`;
+          await engine.loadSource(streamUrl, false);
           if (playbackReqIdRef.current !== reqId) return;
           setIsOfflinePlayback(false);
           applyDspChain();
@@ -814,13 +820,12 @@ export default function App() {
       setSearchPage(1);
 
       try {
-        const params = new URLSearchParams({ q, purity: p, page: '1' });
-        if (blocked.length > 0) {
-          params.set('exclude', blocked.join(','));
-        }
-        const res = await fetch(`/api/search?${params.toString()}`);
-        if (!res.ok) throw new Error('Search request failed');
-        const data = (await res.json()) as SearchResponsePayload;
+        const data = await searchUniversalVocalTracks({
+          query: q,
+          purity: p,
+          extraBlockedTerms: blocked,
+          page: 1,
+        });
         setSearchResults(data.tracks);
         setBlockedTermsRemoved(data.blockedTermsRemoved);
         setCorrectedQuery(data.correctedQuery ?? null);
@@ -865,17 +870,12 @@ export default function App() {
 
     setSearchLoadingMore(true);
     try {
-      const params = new URLSearchParams({
-        q: trimmed,
+      const data = await searchUniversalVocalTracks({
+        query: trimmed,
         purity: searchPurity,
-        page: String(nextPage),
+        extraBlockedTerms: customBlockedTerms,
+        page: nextPage,
       });
-      if (customBlockedTerms.length > 0) {
-        params.set('exclude', customBlockedTerms.join(','));
-      }
-      const res = await fetch(`/api/search?${params.toString()}`);
-      if (!res.ok) throw new Error('Load more failed');
-      const data = (await res.json()) as SearchResponsePayload;
 
       const existingIds = new Set(searchResults.map((tr) => tr.id));
       const uniqueAdditions = data.tracks.filter((tr) => !existingIds.has(tr.id));
@@ -1057,16 +1057,24 @@ export default function App() {
           }
         }
 
-        // 3. Direct SSRF-protected Archive.org stream download
+        // 3. Direct Archive.org download (CapacitorHttp direct on native Android, SSRF proxy on web)
         if (!blob && track.remoteUrl) {
           try {
             updateJob({ progress: 42 });
-            const res = await fetch(
-              `/api/stream?url=${encodeURIComponent(track.remoteUrl)}&download=1&filename=${encodeURIComponent(track.title)}`
-            );
-            if (res.ok) {
-              blob = await res.blob();
-              mimeType = blob.type || 'audio/mpeg';
+            if (isCapacitorNative()) {
+              const direct = await fetchArchiveBlobDirect(track.remoteUrl);
+              if (direct) {
+                blob = direct;
+                mimeType = direct.type || 'audio/mpeg';
+              }
+            } else {
+              const res = await fetch(
+                `/api/stream?url=${encodeURIComponent(track.remoteUrl)}&download=1&filename=${encodeURIComponent(track.title)}`
+              );
+              if (res.ok) {
+                blob = await res.blob();
+                mimeType = blob.type || 'audio/mpeg';
+              }
             }
           } catch {
             blob = null;

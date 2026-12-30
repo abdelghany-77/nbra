@@ -64,7 +64,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
 
   return (
     <div
-      className={`group flex items-center gap-3.5 px-3 py-3 transition-colors duration-150 ${
+      className={`group flex items-center gap-3 px-2.5 py-2.5 sm:px-3 sm:gap-3.5 rounded-[var(--nb-radius)] transition-colors duration-150 ${
         isCurrent
           ? 'bg-[var(--nb-accent-soft)]'
           : 'hover:bg-[var(--nb-surface-muted)]/70'
@@ -90,8 +90,8 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             ? `${lang === 'ar' ? 'إيقاف' : 'Pause'} ${displayTitle}`
             : `${lang === 'ar' ? 'تشغيل' : 'Play'} ${displayTitle}`
         }
-        className={`relative shrink-0 overflow-hidden rounded-lg border border-[var(--nb-border)] bg-[var(--nb-surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] ${
-          compact ? 'h-11 w-11' : 'h-12 w-12'
+        className={`relative shrink-0 overflow-hidden rounded-[var(--nb-radius-sm)] border border-[var(--nb-border)] bg-[var(--nb-surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--nb-accent)] ${
+          compact ? 'h-12 w-12' : 'h-14 w-14'
         }`}
       >
         {!imgFailed && track.coverUrl ? (
@@ -136,26 +136,23 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           </p>
         </button>
 
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--nb-ink-muted)]">
-          <span className="truncate max-w-[170px]">{displayArtist}</span>
-          <span aria-hidden="true">·</span>
-          <span className="text-[var(--nb-accent-text)] font-medium">{purityText}</span>
+        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-[var(--nb-ink-muted)]">
+          <span className="truncate min-w-0">{displayArtist}</span>
+          <span aria-hidden="true" className="shrink-0">·</span>
+          <span className="shrink-0 font-mono tabular-nums sm:hidden">{formatDuration(track.durationSec)}</span>
+        </div>
+        <div className="mt-1 flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11px]">
+          <span className="shrink-0 rounded-full bg-[var(--nb-accent-soft)] px-2 py-0.5 font-medium text-[var(--nb-accent-text)]">{purityText}</span>
           {track.source === 'youtube' && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>{lang === 'ar' ? 'يوتيوب صافي' : 'YouTube Vocal'}</span>
-            </>
+            <span className="truncate rounded-full bg-[var(--nb-surface-muted)] px-2 py-0.5 text-[var(--nb-ink-muted)]">
+              {lang === 'ar' ? 'يوتيوب صافي' : 'YouTube Vocal'}
+            </span>
           )}
           {track.source === 'soundcloud' && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="text-[var(--nb-brass)] font-medium">
-                {lang === 'ar' ? 'تحميل مباشر' : 'Direct Audio'}
-              </span>
-            </>
+            <span className="truncate rounded-full bg-[var(--nb-brass-soft)] px-2 py-0.5 font-medium text-[var(--nb-brass)]">
+              {lang === 'ar' ? 'تحميل مباشر' : 'Direct Audio'}
+            </span>
           )}
-          <span className="sm:hidden" aria-hidden="true">·</span>
-          <span className="sm:hidden font-mono tabular-nums">{formatDuration(track.durationSec)}</span>
           {downloadedSizeBytes ? (
             <>
               <span aria-hidden="true">·</span>
@@ -164,7 +161,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           ) : (
             <>
               <span className="hidden md:inline" aria-hidden="true">·</span>
-              <span className="hidden md:inline font-mono tabular-nums">{track.bitrateKbps} kbps</span>
+              <span className="hidden md:inline font-mono tabular-nums text-[var(--nb-ink-subtle)]">{track.bitrateKbps} kbps</span>
             </>
           )}
         </div>
@@ -190,7 +187,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
       </span>
 
       {/* Action Controls (44px accessible hit targets) */}
-      <div className="flex items-center gap-0.5 shrink-0">
+      <div className="flex items-center -me-1 sm:me-0 shrink-0">
         <button
           type="button"
           onClick={() => onToggleFavorite(track.id)}

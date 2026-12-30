@@ -197,4 +197,11 @@ test('universal vocal query builder and fuzzy Arabic typo matching work accurate
     ),
     true
   );
+
+  // Expanded Arabic & English vocal-only phrasings are accepted
+  assert.equal(evaluateVocalPurity({ title: 'عمرو دياب - تملي معاك بدون لحن' }).allowed, true);
+  assert.equal(evaluateVocalPurity({ title: 'ويجز - سحب موسيقى' }).allowed, true);
+  assert.equal(evaluateVocalPurity({ title: 'غناء فقط - يا طيبة' }).allowed, true);
+  assert.equal(evaluateVocalPurity({ title: 'Track Name - Isolated Vocals' }).allowed, true);
+  assert.equal(evaluateVocalPurity({ title: 'Song Title (Raw Vocals No Beats)' }).allowed, true);
 });

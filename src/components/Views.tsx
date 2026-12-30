@@ -35,6 +35,7 @@ import type {
   VocalTrack,
 } from '../types/audio';
 import { CURATED_COLLECTIONS, HERO_STUDIO_IMAGE } from '../data/catalog';
+import { fetchUniversalSuggestions } from '../services/universalSearch';
 import { filterVocalTracks, formatFileSize } from '../utils/vocalFilter';
 import { COPY } from '../utils/i18n';
 import { TrackRow } from './TrackRow';
@@ -383,23 +384,21 @@ export const SearchView: React.FC<SearchViewProps> = ({
       setAutoSuggestions([]);
       return;
     }
-    const controller = new AbortController();
+    let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/suggest?q=${encodeURIComponent(trimmed)}`, {
-          signal: controller.signal,
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as { suggestions?: string[] };
-        setAutoSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
+        const list = await fetchUniversalSuggestions(trimmed);
+        if (!cancelled) {
+          setAutoSuggestions(list);
+        }
       } catch {
-        // Ignore aborted or transient suggest requests
+        // Ignore transient suggest errors
       }
     }, 220);
 
     return () => {
+      cancelled = true;
       clearTimeout(timer);
-      controller.abort();
     };
   }, [query]);
 

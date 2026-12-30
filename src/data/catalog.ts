@@ -1,10 +1,10 @@
 import type { VocalTrack } from '../types/audio';
 
-export const HERO_STUDIO_IMAGE = '/src/assets/images/hero_nabra_sanctuary_1798576534152.jpg';
-export const COVER_DAWN = '/src/assets/images/cover_nasheed_dawn_1798571989996.jpg';
-export const COVER_ACAPELLA = '/src/assets/images/cover_acapella_harmony_1798571990920.jpg';
-export const COVER_RAMADAN = '/src/assets/images/cover_ramadan_nights_1798571992056.jpg';
-export const COVER_POETRY = '/src/assets/images/cover_pure_poetry_1798571993829.jpg';
+export const HERO_STUDIO_IMAGE = '/images/hero-sanctuary.jpg';
+export const COVER_DAWN = '/images/cover-dawn.jpg';
+export const COVER_ACAPELLA = '/images/cover-acapella.jpg';
+export const COVER_RAMADAN = '/images/cover-ramadan.jpg';
+export const COVER_POETRY = '/images/cover-poetry.jpg';
 
 export interface CuratedCollection {
   id: string;
